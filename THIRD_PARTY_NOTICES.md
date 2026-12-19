@@ -4,6 +4,7 @@ The root MIT license applies to the CleanYourTV base and Luma Dock code except w
 
 - **CleanYourTV**: https://github.com/Gathin23/cleanyourtv — MIT, Copyright 2026 Gathin; root LICENSE.
 - **AndroidX RecyclerView and DynamicAnimation**: Apache 2.0; resolved by Gradle.
+- **GenTV native settings and tile-layout reference**: https://github.com/Elaine-Lynn/GenTV — MIT, Copyright 2026 Elaine-Lynn and the GenTV contributors, and Gathin. Pinned reference and full license: `launcher/app/src/main/assets/gentv/`. No GenTV wallpapers or online services are bundled.
 - **android-youtube-player core 13.1.0**: https://github.com/PierfrancescoSoffritti/android-youtube-player — MIT, Copyright 2025 Pierfrancesco Soffritti. Full license and usage notes: `launcher/app/src/main/assets/android-youtube-player/`.
 - **AndroidX WebKit 1.10.0**: Apache 2.0; resolved by Gradle. Used for the optional background-only YouTube presentation styling; see the player usage notes above.
 - **Aura TV scenes**: https://github.com/cookedzera/aura-tv — adapted MIT code. Full notices: `launcher/app/src/main/assets/aura/NOTICE.txt` and `saver_photos/AURA_LICENSE.txt`.

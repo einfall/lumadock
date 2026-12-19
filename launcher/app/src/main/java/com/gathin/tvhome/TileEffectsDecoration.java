@@ -39,6 +39,7 @@ final class TileEffectsDecoration extends RecyclerView.ItemDecoration {
     void dispose(){disposed=true;stop();}
     @Override public void onDrawOver(@NonNull Canvas canvas,@NonNull RecyclerView parent,@NonNull RecyclerView.State state){
         if(!effects.line()&&!effects.glass&&!effects.shine&&!effects.nuvio&&!effects.glow&&!focusedEffects.nuvio&&!focusedEffects.glow)return;
+        int viewport=parent instanceof DockRecyclerView?((DockRecyclerView)parent).clipTileContent(canvas):canvas.save();
         for(int i=0;i<parent.getChildCount();i++){
             View child=parent.getChildAt(i);int pos=parent.getChildAdapterPosition(child);
             if(!adapter.effectTileAt(pos))continue;View card=child.findViewById(R.id.card);
@@ -47,7 +48,7 @@ final class TileEffectsDecoration extends RecyclerView.ItemDecoration {
             parent.offsetDescendantRectToMyCoords(card, bounds);
             art.set(bounds);
             art.offset(child.getTranslationX()+card.getTranslationX(),child.getTranslationY()+card.getTranslationY());
-            float radius = AppAdapter.cornerRadius(bounds.width(), density);
+            float radius = AppAdapter.cornerRadius(card.getContext(), bounds.width(), bounds.height(), density);
             // The view's transformation is handled here so the edge follows its focus-out animation.
             float sx=card.getScaleX(),sy=card.getScaleY();
             canvas.save();canvas.scale(sx,sy,art.centerX(),art.centerY());
@@ -77,5 +78,6 @@ final class TileEffectsDecoration extends RecyclerView.ItemDecoration {
             }
             canvas.restore();
         }
+        canvas.restoreToCount(viewport);
     }
 }

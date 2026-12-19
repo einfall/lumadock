@@ -13,6 +13,7 @@ import android.view.View;
 abstract class Scene extends View {
     interface Listener {
         void onStory(String context, String title, String line, String credit, long ms);
+        void onArtworkReady(long settleMillis);
         default void onError() { }
     }
 
@@ -35,6 +36,10 @@ abstract class Scene extends View {
     abstract void start();
 
     abstract void stop();
+
+    protected final void artworkReady(long settleMillis) {
+        if (!disposed && listener != null) listener.onArtworkReady(settleMillis);
+    }
 
     protected void fail(){new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{if(!disposed&&listener!=null)listener.onError();});}
     protected void work(java.util.concurrent.ExecutorService executor,Runnable task){

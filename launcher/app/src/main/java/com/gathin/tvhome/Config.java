@@ -634,7 +634,7 @@ final class Config {
             hidden = new java.util.ArrayList<>(choices.getStringSet(DESIGN_HIDDEN_KEY, java.util.Collections.emptySet()));
         }
         int chosenColumns = choices.getInt("columns", columns);
-        if (chosenColumns >= 4 && chosenColumns <= 7) columns = chosenColumns;
+        if (chosenColumns >= 4 && chosenColumns <= 8) columns = chosenColumns;
         singleRow = choices.getBoolean("dock_only", singleRow);
         int chosenRows = choices.getInt(ROWS_BELOW_DOCK_KEY, rowsBelow);
         if (chosenRows >= 0 && chosenRows <= 3) rowsBelow = chosenRows;

@@ -18,7 +18,8 @@ public class ClockDream extends DreamService {
         setScreenBright(false);
         setContentView(R.layout.dream_clock);
         scene = new ClockScene(getWindow().getDecorView());
-        scene.useHomeWallpaper(this);background=new SaverBackground(this,getWindow().getDecorView(),scene);
+        scene.useHomeWallpaper(this);
+        background = new SaverBackground(this, getWindow(), scene, true);
     }
 
     @Override

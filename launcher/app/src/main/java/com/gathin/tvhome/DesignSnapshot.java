@@ -29,7 +29,7 @@ final class DesignSnapshot {
     private static final Map<String, Class<?>> TRANSFER_WEATHER = new LinkedHashMap<>();
 
     static {
-        add(HOME, Integer.class, "columns", "dock_columns", "dock_pivot", Config.ROWS_BELOW_DOCK_KEY,
+        add(HOME, Integer.class, "columns", "dock_columns", "dock_pivot", "tile_corner_dp", "tile_size_percent", "tile_spacing_dp", Config.ROWS_BELOW_DOCK_KEY,
                 Config.DOCK_OPACITY_KEY, DockPlacementPopup.X, DockPlacementPopup.Y,
                 DockCounterPlacement.X, DockCounterPlacement.Y,
                 DockPlacementPopup.WIDTH, DockMoveController.PX, DockMoveController.PY,
@@ -44,12 +44,13 @@ final class DesignSnapshot {
         add(HOME, Boolean.class, "dock_only", "dock_wrap", "dock_counter", "animations", "advanced_effects",
                 "pill_text_inputs", "pill_text_network", "pill_text_settings", "visual_menu_compact",
                 DockPlacementPopup.ENABLED, DockPlacementPopup.DOTS, DockMoveController.FREE,
-                DockStyle.VISIBLE, DockStyle.RIM, DockStyle.GLOSS, DockStyle.key("quickaccess", DockStyle.RIM),
+                DockStyle.VISIBLE, DockStyle.RIM, DockStyle.GLOSS, ChristmasDockTrim.ENABLED,
+                DockStyle.key("quickaccess", DockStyle.RIM),
                 DockStyle.key("quickaccess", DockStyle.GLOSS),
                 AppTitleStyle.DOMINANT, FocusStyle.SHINE, FocusStyle.EDGE, "motion_overlay", "motion_zoom",
                 "motion_in", "motion_out", "motion_bounce", "text_greeting_migrated", SleepTimer.SHOW,
                 PlacementGuides.SHOW, PlacementGuides.SNAP, ContentPreviewData.ENABLED);
-        add(HOME, String.class, "dock_browse", "dock_sort", Config.WALLPAPER_CHOICE_KEY,
+        add(HOME, String.class, "tile_shape", "dock_browse", "dock_sort", Config.WALLPAPER_CHOICE_KEY,
                 DockStyle.MODE, HeaderLayoutController.MODE, HomeBackdrop.MODE, HomeBackdrop.ID,
                 Typography.APPS, Typography.HOME_CLOCK, Typography.SAVER_CLOCK, IconPacks.KEY,
                 AppAppearance.LABELS, AppAppearance.ICONS, AppTitleStyle.MODE, AppTitleStyle.ALIGN, AppTitleStyle.TRANSITION,
@@ -184,7 +185,7 @@ final class DesignSnapshot {
         for (String key : Arrays.asList("columns", "dock_columns")) {
             if (!object.has(key)) continue;
             int value = object.getInt(key);
-            if (value < 4 || value > 7) throw new JSONException("Invalid column count");
+            if (value < 4 || value > 8) throw new JSONException("Invalid column count");
         }
     }
 

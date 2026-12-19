@@ -192,6 +192,7 @@ final class Museum extends Scene {
                 fadeAt = SystemClock.uptimeMillis();
                 shownAt = fadeAt;
                 invalidate();
+                artworkReady(FADE_MS);
                 main.postDelayed(advance, SHOW_MS);
             });
         });

@@ -15,11 +15,16 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private final float density;
     private final RectF rect = new RectF();
     private final DockSurface surface;
+    private ChristmasDockTrim christmas;
     private DockStyle custom;
     private float pageRoom;
     private boolean boundsValid;
     private float radius;
     DockDecoration withPageRoom(float room){pageRoom=Math.max(0,room);return this;}
+    DockDecoration withChristmas(boolean enabled) {
+        christmas = enabled ? new ChristmasDockTrim(density) : null;
+        return this;
+    }
     boolean bounds(RectF out){out.set(rect);return boundsValid;}
     boolean bounds(RecyclerView parent,RectF out){boolean valid=measureBounds(parent);out.set(rect);return valid;}
     DockDecoration(int size,float density,boolean translucent,boolean names,int opacity,boolean lightGlass,boolean evenPadding,boolean visible,boolean singleRow,boolean bandAll,DockStyle style){this(size,density,translucent,names,opacity,lightGlass,evenPadding,visible,singleRow,bandAll);setStyle(style);}
@@ -86,7 +91,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private boolean measureBounds(RecyclerView parent) {
         boundsValid=false;
         boolean any = false;
-        int cardWidth = 0;
+        int cardWidth = 0, cardHeight = 0;
         for (int i = 0; i < parent.getChildCount(); i++) {
             View child = parent.getChildAt(i);
             int pos = parent.getChildAdapterPosition(child);
@@ -99,6 +104,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             float r = l + card.getWidth();
             float b = t + card.getHeight();
             cardWidth = card.getWidth();
+            cardHeight = card.getHeight();
             if (!any) {
                 rect.set(l, t, r, b);
                 any = true;
@@ -115,7 +121,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         // outwards and still keeps about the band's top margin from its rounded end.
         float sidePad = 22 * density;
         float side = Math.max(0f, Math.min(sidePad, Math.min(rect.left, parent.getWidth() - rect.right) - density));
-        radius = AppAdapter.cornerRadius(cardWidth, density);
+        radius = AppAdapter.cornerRadius(parent.getContext(), cardWidth, cardHeight, density);
         if (evenPadding) {
             // The same padding on all four sides, so the band's corners are concentric with the tiles' everywhere.
             int inner = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
@@ -142,7 +148,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     @Override
     public void onDraw(@NonNull Canvas c,@NonNull RecyclerView parent,@NonNull RecyclerView.State state){
         if(!measureBounds(parent))return;
-        if (!(custom==null?bandVisible:custom.visible)) return;
-        surface.draw(c, rect, radius, true);
+        if (custom == null ? bandVisible : custom.visible) surface.draw(c, rect, radius, true);
+        if (christmas != null) christmas.draw(c, rect);
     }
 }

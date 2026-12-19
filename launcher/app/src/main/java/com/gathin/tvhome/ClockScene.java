@@ -54,6 +54,7 @@ final class ClockScene {
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener fontChanged;
     /** clock_wallpaper: the picture start() decodes, its darkening, and the resources to draw it with. */
     private File wallpaperFile;
+    private Runnable wallpaperCommitted;
     private int wallpaperShade;
     private Resources wallpaperRes;
     /** One number per decode request: a result whose number is no longer the current one is dropped. Main thread only. */
@@ -111,6 +112,7 @@ final class ClockScene {
     void overlayVisible(boolean visible){content.setVisibility(visible?View.VISIBLE:View.GONE);}
     void externalBackground(boolean value){externalBackground=value;ambient.setVisibility(value?View.GONE:View.VISIBLE);if(value)wallpaperGeneration++;else if(active&&wallpaperFile!=null&&!wallpaperShown)loadWallpaper();}
     void caption(String text){caption.setText(text);caption.setVisibility(text.isEmpty()?View.GONE:View.VISIBLE);content.post(()->{if(active)placeClock();});}
+    void onWallpaperCommitted(Runnable listener) { wallpaperCommitted = listener; }
     void stop() {active=false;
         fontPrefs.unregisterOnSharedPreferenceChangeListener(fontChanged);
         handler.removeCallbacksAndMessages(null);   // the tick and any glow steps still queued
@@ -185,6 +187,7 @@ final class ClockScene {
                 ambient.setBackground(null);
                 ambient.setImageDrawable(new LayerDrawable(new Drawable[]{
                         new BitmapDrawable(res, bmp), new ColorDrawable(shade)}));
+                if (wallpaperCommitted != null) wallpaperCommitted.run();
             });
         }, "clock-wallpaper").start();
     }

@@ -1,0 +1,10 @@
+GenTV settings and tile-layout reference
+https://github.com/Elaine-Lynn/GenTV
+Reference commit: 10018343ba0ffc4e1da7d265685a6d4eb30d8306
+Copyright (c) 2026 Elaine-Lynn and the GenTV contributors
+Copyright (c) 2026 Gathin
+MIT license: LICENSE.txt in this directory.
+
+Luma Dock adapts the native control-center structure, preview-driven dock settings
+and banner/square/circle layout ideas to its own existing settings and rendering.
+GenTV wallpaper images, online services, companion app and analytics are not bundled.

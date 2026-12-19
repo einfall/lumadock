@@ -29,7 +29,10 @@ final class DockStylePopup {
         GridSlider rimStrength=new GridSlider(a,s(R.string.dock_style_rim_strength),0,100,d.rimOpacity,n->save(prefs.edit().putInt(settingKey(DockStyle.RIM_OPACITY),n),true));p.add(rimStrength);
         p.info(s(R.string.dock_style_behavior));p.row("settings",s(R.string.dock_style_reset),s(R.string.dock_style_reset_hint),()->{SharedPreferences.Editor edit=prefs.edit();for(String key:prefs.getAll().keySet())if(key.startsWith(DockStyle.P))edit.remove(key);save(edit,false);});
         SharedPreferences.OnSharedPreferenceChangeListener update=(sp,key)->{if(key!=null&&key.startsWith(DockStyle.P)){DockStyle next=current();transparency.syncValue(next.transparency);radius.syncValue(next.radius);rimStrength.syncValue(next.rimOpacity);SettingsSheet.syncToggle(visible,next.visible);SettingsSheet.syncToggle(gloss,next.gloss);SettingsSheet.syncToggle(rimShown,next.rim);p.refreshChoices();}};
-        prefs.registerOnSharedPreferenceChangeListener(update);p.dialog.setOnDismissListener(dialog->prefs.unregisterOnSharedPreferenceChangeListener(update));if(parent==null)p.show();
+        transparency.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            @Override public void onViewAttachedToWindow(View view){prefs.registerOnSharedPreferenceChangeListener(update);}
+            @Override public void onViewDetachedFromWindow(View view){prefs.unregisterOnSharedPreferenceChangeListener(update);}
+        });if(parent==null)p.show();
     }
     private void inlineColor(SettingsSheet p,String key,String title){int[] values={0xFF141416,0xFF000000,0xFF343B50,0xFFFFFFFF,0xFF526079,0xFF244D7A,0xFF23585D,0xFF4A376A,0xFF773C62,0xFF48664F,0xFF8C5732,0xFFC8494D};String[] names=a.getResources().getStringArray(R.array.dock_style_color_names);p.options("photo",title,names,i->colorValue(key)==values[i],i->save(prefs.edit().putInt(settingKey(key),values[i]),true));}
     private static void subtitle(LinearLayout row,String value){((TextView)((LinearLayout)row.getChildAt(1)).getChildAt(1)).setText(value);}

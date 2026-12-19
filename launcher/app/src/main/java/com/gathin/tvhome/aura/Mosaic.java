@@ -154,6 +154,7 @@ final class Mosaic extends Scene {
                     t.foldAt = SystemClock.uptimeMillis();
                 }
                 android.util.Log.i("TvHome.Aura","mosaic-photo-ready");invalidate();
+                artworkReady(t.foldAt < 0 ? 0 : FOLD_MS);
             });
         });
     }

@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.Log;
@@ -33,6 +35,7 @@ import java.util.concurrent.Executors;
 final class WallpaperPlayer {
     private final FrameLayout root;
     private final ImageView image;
+    private final Runnable artworkChanged;
     private final int backgroundColor;
     private final List<File> files;
     private final long interval;
@@ -48,6 +51,7 @@ final class WallpaperPlayer {
     private final int dimColor;
     /** The picture on screen, released once the next one has been drawn. */
     private Bitmap current;
+    private Bitmap thumbnail;
     private boolean active;
     private boolean closed;
     private boolean loading;
@@ -62,8 +66,9 @@ final class WallpaperPlayer {
     private LocalDate sunDay;
     private int[] sun;
 
-    WallpaperPlayer(Context context, FrameLayout root, Config config) {
+    WallpaperPlayer(Context context, FrameLayout root, Config config, Runnable artworkChanged) {
         this.root = root;
+        this.artworkChanged = artworkChanged;
         backgroundColor = config.backgroundColor;
         files = new ArrayList<>(config.wallpapers);
         interval = config.wallpaperRotationMinutes * 60_000L;
@@ -109,7 +114,7 @@ final class WallpaperPlayer {
         File first = WallpaperRotation.find(playable, previous);
         if (first == null) first = WallpaperRotation.pick(playable, previous, order, random);
         while (first != null) {
-            Bitmap bitmap = decode(first);
+            DecodedWallpaper bitmap = decode(first);
             if (bitmap != null) {
                 show(bitmap);
                 // The picture covers the whole screen: the root's plain colour under it is overdraw.
@@ -129,13 +134,22 @@ final class WallpaperPlayer {
     }
 
     void start() {
-        active = true;
+        if (closed) return;
+        if (!active) {
+            active = true;
+            if (current != null) artworkChanged.run();
+        }
         update();
     }
 
     void stop() {
+        if (!active) return;
         active = false;
+        if (current != null) artworkChanged.run();
     }
+
+    /** Borrowed software thumbnail. Consumers may retain it while the selected wallpaper changes. */
+    Bitmap artwork() { return active && !closed ? thumbnail : null; }
 
     /** Drops the wallpaper texture when Home is hidden and Android asks the process to free memory. */
     void releaseForMemoryPressure() {
@@ -144,8 +158,10 @@ final class WallpaperPlayer {
         // The renderer may still have a queued frame that references this hardware bitmap. Drop our references and
         // let Android reclaim its native buffer after rendering releases it instead of recycling it mid-frame.
         current = null;
+        thumbnail = null;
         displayed = "";
         root.setBackgroundColor(backgroundColor);
+        if (active) artworkChanged.run();
     }
 
     /** The pictures the rotation picks from now: wallpaper_moods' group for the time of day, or the whole collection. */
@@ -162,9 +178,14 @@ final class WallpaperPlayer {
     void detach(){close();root.removeView(image);if(caption!=null)root.removeView(caption);image.setImageDrawable(null);}
 
     void close() {
+        if (closed) return;
+        boolean wasVisible = active && current != null;
         active = false;
         closed = true;
+        current = null;
+        thumbnail = null;
         decoder.shutdownNow();
+        if (wasVisible) artworkChanged.run();
     }
 
     void update() {
@@ -181,16 +202,17 @@ final class WallpaperPlayer {
         File next = selected;
         loading = true;
         decoder.execute(() -> {
-            Bitmap bitmap = decode(next);
+            DecodedWallpaper bitmap = decode(next);
             root.post(() -> {
                 loading = false;
                 if (closed || !active) {
-                    if (bitmap != null) bitmap.recycle();
+                    if (bitmap != null) bitmap.picture.recycle();
                     return;
                 }
                 if (bitmap == null) {
                     files.remove(next);
                     Log.w("TvHome.Wallpaper", "Skipping unreadable image: " + next.getName());
+                    artworkChanged.run();
                     update();
                     return;
                 }
@@ -201,6 +223,7 @@ final class WallpaperPlayer {
                     preferences.edit().putString("image", displayed)
                             .putLong("changed", System.currentTimeMillis()).apply();
                 }
+                artworkChanged.run();
             });
         });
     }
@@ -262,16 +285,42 @@ final class WallpaperPlayer {
     }
 
     /** Puts a picture on screen and releases the previous one after a frame has drawn the new one. */
-    private void show(Bitmap bitmap) {
+    private void show(DecodedWallpaper decoded) {
         Bitmap old = current;
-        current = bitmap;
+        current = decoded.picture;
+        // Artwork can still be in use by the MediaSession or its encoder. Let GC retire it.
+        thumbnail = decoded.thumbnail;
         // The wallpaper covers the whole root; avoid drawing the fallback colour under it.
         root.setBackground(null);
-        image.setImageBitmap(bitmap);
-        if (old != null && old != bitmap) image.postDelayed(old::recycle, 500);
+        image.setImageBitmap(current);
+        if (old != null && old != current) image.postDelayed(old::recycle, 500);
     }
 
-    private Bitmap decode(File file) {
+    private static final class DecodedWallpaper {
+        final Bitmap picture, thumbnail;
+
+        DecodedWallpaper(Bitmap picture, Bitmap thumbnail) {
+            this.picture = picture;
+            this.thumbnail = thumbnail;
+        }
+    }
+
+    private static Bitmap makeThumbnail(Bitmap source) {
+        try {
+            int width = 320, height = 180;
+            Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565);
+            float scale = Math.max(width / (float) source.getWidth(), height / (float) source.getHeight());
+            float w = source.getWidth() * scale, h = source.getHeight() * scale;
+            RectF cover = new RectF((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2);
+            new Canvas(bitmap).drawBitmap(source, null, cover, new Paint(Paint.FILTER_BITMAP_FLAG));
+            return bitmap;
+        } catch (RuntimeException | OutOfMemoryError unavailable) {
+            // Metadata artwork should not prevent the original picture from being displayed.
+            return null;
+        }
+    }
+
+    private DecodedWallpaper decode(File file) {
         try {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inJustDecodeBounds = true;
@@ -293,12 +342,13 @@ final class WallpaperPlayer {
             Bitmap decoded = BitmapFactory.decodeFile(file.getPath(), options);
             if (decoded == null) return null;
             if (dimColor != 0) new Canvas(decoded).drawColor(dimColor);
+            Bitmap thumbnail = makeThumbnail(decoded);
             // One copy in GPU memory instead of a software bitmap plus its texture; the decode stays off the UI
             // thread for rotations, and Home's return no longer uploads 4-8 MB to the GPU.
             Bitmap gpu = decoded.copy(Bitmap.Config.HARDWARE, false);
-            if (gpu == null) return decoded;
+            if (gpu == null) return new DecodedWallpaper(decoded, thumbnail);
             decoded.recycle();
-            return gpu;
+            return new DecodedWallpaper(gpu, thumbnail);
         } catch (Exception | OutOfMemoryError failure) {
             return null;
         }

@@ -192,6 +192,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean folderPreviewPending;
     private WallpaperPlayer wallpaperPlayer;
     private LiveWallpaperPlayer liveWallpaper;
+    private HomeWallpaperArtwork wallpaperArtwork;
     private GlassView glass;
     private TileEffectsDecoration tileEffects;
     private View ambient;
@@ -523,7 +524,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         settingsKeyPanel = cfg.settingsKeyPanel;
         COLUMNS = cfg.columns;
         dockColumns = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE).getInt("dock_columns", COLUMNS);
-        if (dockColumns < 4 || dockColumns > 7 || !cfg.dockRow) dockColumns = COLUMNS;
+        if (dockColumns < 4 || dockColumns > 8 || !cfg.dockRow) dockColumns = COLUMNS;
         homeGrid = new HomeGrid(dockColumns, COLUMNS);
         animations = cfg.animations;
         advancedEffects = cfg.animations && cfg.advancedEffects;
@@ -566,9 +567,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // black under it is a second full-screen fill on every frame for nothing. The starting window still uses
         // the theme's background, so launch looks the same.
         getWindow().setBackgroundDrawable(null);
-        wallpaperPlayer = new WallpaperPlayer(this, root, cfg);
-        homeBackdrop=new HomeBackdrop(this,root);
-        liveWallpaper = new LiveWallpaperPlayer(this,root);
+        wallpaperPlayer = new WallpaperPlayer(this, root, cfg, this::wallpaperArtworkChanged);
+        homeBackdrop = new HomeBackdrop(this, root, this::wallpaperArtworkChanged);
+        liveWallpaper = new LiveWallpaperPlayer(this, root, this::wallpaperArtworkChanged);
+        wallpaperArtwork = new HomeWallpaperArtwork(this, root, homeBackdrop, liveWallpaper,
+                () -> wallpaperPlayer);
         sky = findViewById(R.id.sky);
         sky.setIntensity(cfg.skyIntensity);
         glass = findViewById(R.id.glass);
@@ -745,7 +748,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         });
         if (dockRow) grid.addItemDecoration(new DockDecoration(dockColumns, density, cinematic, cfg.alwaysShowNames||AppTitleStyle.below(this), cfg.dockOpacity, cfg.dockGlass, cfg.dockEvenPadding, cfg.dockBand,
-                singleRow, singleRow || cfg.dockBandAll,DockStyle.load(this,cfg)).withPageRoom(DockPlacementPopup.pageRoom(this,singleRow)));
+                singleRow, singleRow || cfg.dockBandAll,DockStyle.load(this,cfg))
+                .withPageRoom(DockPlacementPopup.pageRoom(this,singleRow)).withChristmas(christmasDockEnabled()));
         if (cfg.fadeRows) TopFade.attach(grid, 48 * density);
         // Reduced motion: the tiles are simply there, with no entrance (reloadApps skips it there too).
         if (animations && !reducedMotion) {
@@ -1158,6 +1162,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         AppUpdates.onHome(this);
         if (gameDay != null) gameDay.start();
         sky.update();
+        wallpaperArtwork.start();
         wallpaperPlayer.start();homeBackdrop.start();
         liveWallpaper.start();contentPreview.start();
         handler.postDelayed(minuteTick, MINUTE_MS);
@@ -1181,19 +1186,28 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             int desiredWidth=positioned?DockPlacementPolicy.width(available,placement.getInt(DockPlacementPopup.WIDTH,100)):ViewGroup.LayoutParams.MATCH_PARENT;
             int desiredX=positioned?DockPlacementPolicy.offset(available,desiredWidth,placement.getInt(DockPlacementPopup.X,50)):0;
             if(available>0&&(gridLp.width!=desiredWidth||gridLp.leftMargin!=desiredX)){
-                gridLp.width=desiredWidth;gridLp.leftMargin=desiredX;grid.setLayoutParams(gridLp);return;
+                gridLp.width=desiredWidth;gridLp.leftMargin=desiredX;grid.setLayoutParams(gridLp);
+                // MATCH_PARENT -> an explicit 100% width can retain the same measured bounds.
+                // In that case OnLayoutChange is not called again; still finish styling the row.
+                grid.post(()->{if(!isFinishing()&&!isDestroyed())layoutDesignGrid();});
+                return;
             }
             int h = grid.getHeight(); if(h<=0)return;
             // Item height follows the tile size, which follows the columns and the rows that must fit (AppAdapter.tileWidthPx).
-            int inner = grid.getWidth() - grid.getPaddingLeft() - grid.getPaddingRight();
-            int tileW = AppAdapter.tileWidthPx(inner, h, COLUMNS, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
-            int itemH = AppAdapter.itemHeightPx(AppAdapter.tileHeightPx(tileW), density);
-            int dockTileW = AppAdapter.tileWidthPx(inner, h, dockColumns, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
-            int dockRow = AppAdapter.itemHeightPx(AppAdapter.tileHeightPx(dockTileW), density) + (int) (AppAdapter.DOCK_EXTRA_DP * density);   // item height plus DockDecoration offsets
+            int inner = ((DockRecyclerView) grid).baseInnerWidth();
+            int tileW = AppAdapter.tileWidthPx(this, inner, h, COLUMNS, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
+            int itemH = AppAdapter.itemHeightPx(this, AppAdapter.tileHeightPx(this, tileW), density);
+            int dockTileW = AppAdapter.tileWidthPx(this, inner, h, dockColumns, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
+            int pitch = AppAdapter.tileCellWidthPx(this, inner, h, dockColumns, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
+            int previousHorizontalPadding = grid.getPaddingLeft() + grid.getPaddingRight();
+            ((DockRecyclerView) grid).styleInset(singleRow && TileStyle.customLayout(this)
+                    ? TileLayoutPolicy.inset(inner, dockColumns, pitch) : 0);
+            boolean horizontalPaddingChanged = previousHorizontalPadding != grid.getPaddingLeft() + grid.getPaddingRight();
+            int dockRow = AppAdapter.itemHeightPx(this, AppAdapter.tileHeightPx(this, dockTileW), density) + (int) (AppAdapter.DOCK_EXTRA_DP * density);   // item height plus DockDecoration offsets
             // Keep the hero below the header when the library is enabled on a short screen,
             // even when the theme requests an extra visible row below the dock.
             int shelfClearance = cfg.appLibrary ? hero.getMeasuredHeight() + (int) (40 * density) : 0;
-            int nameRoom=Math.max(cfg.alwaysShowNames?(int)(22*density):0,FocusedAppName.reservedRoom(this,AppAdapter.tileHeightPx(dockTileW)));
+            int nameRoom=Math.max(cfg.alwaysShowNames?(int)(22*density):0,FocusedAppName.reservedRoom(this,AppAdapter.tileHeightPx(this,dockTileW)));
             int dotsRoom=DockPlacementPopup.pageRoom(this,singleRow);
             int want = Math.max(shelfClearance, DockPolicy.top(h,dockRow,itemH,singleRow?0:cfg.rowsBelowDock,density)-nameRoom-dotsRoom);
             if(positioned)want=DockPlacementPolicy.top(Math.max(shelfClearance,Math.round(22*density)),want,placement.getInt(DockPlacementPopup.Y,100));
@@ -1205,7 +1219,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // A single row never shows the names under its tiles (the title above the row names the app), so the
             // 7dp gap and 22dp label item_app.xml keeps for them would only lift the row: sit it that much lower.
 
-            if (grid.getPaddingTop() != want) {
+            if (grid.getPaddingTop() != want || horizontalPaddingChanged) {
                 grid.setPadding(grid.getPaddingLeft(), want, grid.getPaddingRight(), grid.getPaddingBottom());
                 // A vertical grid parks the dock on the new padding line by scrolling (onTileFocused); a sideways
                 // row cannot scroll vertically, and the layout request made from inside this layout pass is
@@ -1275,7 +1289,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         cancelHeroTransition();
         String key=lastFocusedKey;int slot=lastFocused;
         COLUMNS=cfg.columns;dockColumns=getSharedPreferences(Config.SETTINGS_NAME,MODE_PRIVATE).getInt("dock_columns",COLUMNS);
-        if(dockColumns<4||dockColumns>7||!cfg.dockRow)dockColumns=COLUMNS;
+        if(dockColumns<4||dockColumns>8||!cfg.dockRow)dockColumns=COLUMNS;
         homeGrid=new HomeGrid(dockColumns,COLUMNS);hiddenApps=new HashSet<>(cfg.hiddenApps);
         singleRow=cfg.singleRow;loadDockBrowse();cancelDockBrowse();cancelGlassReveal();dockUsageRevision=AppUsage.revision(this);dockCounter.hide();
         ((GridLayoutManager)grid.getLayoutManager()).setOrientation(singleRow?RecyclerView.HORIZONTAL:RecyclerView.VERTICAL);
@@ -1283,7 +1297,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ((GridLayoutManager)grid.getLayoutManager()).setSpanCount(singleRow?1:dockRow?dockColumns*COLUMNS:COLUMNS);
         if(tileEffects!=null)tileEffects.dispose();
         while(grid.getItemDecorationCount()>0)grid.removeItemDecorationAt(0);
-        if(dockRow)grid.addItemDecoration(new DockDecoration(dockColumns,density,cinematic,cfg.alwaysShowNames||AppTitleStyle.below(this),cfg.dockOpacity,cfg.dockGlass,cfg.dockEvenPadding,cfg.dockBand,singleRow,singleRow||cfg.dockBandAll,DockStyle.load(this,cfg)).withPageRoom(DockPlacementPopup.pageRoom(this,singleRow)));
+        if(dockRow)grid.addItemDecoration(new DockDecoration(dockColumns,density,cinematic,cfg.alwaysShowNames||AppTitleStyle.below(this),cfg.dockOpacity,cfg.dockGlass,cfg.dockEvenPadding,cfg.dockBand,singleRow,singleRow||cfg.dockBandAll,DockStyle.load(this,cfg)).withPageRoom(DockPlacementPopup.pageRoom(this,singleRow)).withChristmas(christmasDockEnabled()));
         adapter=new AppAdapter(this,this,dockColumns,cfg);Order order=Order.load(Order.file(this));adapter.setSavedOrder(Order.ranks(order,cfg.dockApps),Order.docked(order,cfg.dockApps));grid.setAdapter(adapter);tileEffects=new TileEffectsDecoration(grid,adapter);grid.addItemDecoration(tileEffects);addDockBrowseDecoration();reloadTiles();
         layoutDesignGrid();grid.requestLayout();
         int pos=adapter.positionOf(key);lastFocused=Math.max(0,Math.min(pos>=0?pos:slot,adapter.appCount()-1));lastFocusedKey=adapter.keyAt(lastFocused);
@@ -1296,7 +1310,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         weatherWidget.start();updateSleepPill();
         grid.post(()->{int position=lastFocused;RecyclerView.ViewHolder vh=grid.findViewHolderForAdapterPosition(position);View card=vh==null?null:vh.itemView.findViewById(R.id.card);if(card!=null){card.requestFocus();onTileFocused(position,card);}});
     }
-    void refreshBasicLauncher(boolean wallpaper){Config cfg=Config.load(this);animations=cfg.animations;advancedEffects=cfg.animations&&cfg.advancedEffects;reducedMotion=cfg.reducedMotion;for(View pill:new View[]{btnInputs,btnWifi,btnVpn,btnReorder,btnLibraryTop,btnSleep,findViewById(R.id.btnSettings),findViewById(R.id.btnDesign)})if(pill!=null){if(!advancedEffects){pill.animate().cancel();pill.setScaleX(1);pill.setScaleY(1);}pill.setOnFocusChangeListener((view,focused)->view.animate().scaleX(advancedEffects&&focused?1.04f:1f).scaleY(advancedEffects&&focused?1.04f:1f).setDuration(reducedMotion?Motion.REDUCED_MS:160).start());}if(wallpaper){wallpaperPlayer.detach();root.setBackgroundColor(cfg.backgroundColor);wallpaperPlayer=new WallpaperPlayer(this,root,cfg);if(resumed)wallpaperPlayer.start();}refreshDesignPreview();}
+    void refreshBasicLauncher(boolean wallpaper){Config cfg=Config.load(this);animations=cfg.animations;advancedEffects=cfg.animations&&cfg.advancedEffects;reducedMotion=cfg.reducedMotion;for(View pill:new View[]{btnInputs,btnWifi,btnVpn,btnReorder,btnLibraryTop,btnSleep,findViewById(R.id.btnSettings),findViewById(R.id.btnDesign)})if(pill!=null){if(!advancedEffects){pill.animate().cancel();pill.setScaleX(1);pill.setScaleY(1);}pill.setOnFocusChangeListener((view,focused)->view.animate().scaleX(advancedEffects&&focused?1.04f:1f).scaleY(advancedEffects&&focused?1.04f:1f).setDuration(reducedMotion?Motion.REDUCED_MS:160).start());}if(wallpaper){wallpaperPlayer.detach();root.setBackgroundColor(cfg.backgroundColor);wallpaperPlayer=new WallpaperPlayer(this,root,cfg,this::wallpaperArtworkChanged);if(resumed)wallpaperPlayer.start();}refreshDesignPreview();}
+
+    private boolean christmasDockEnabled() {
+        return getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE)
+                .getBoolean(ChristmasDockTrim.ENABLED, false);
+    }
+
+    private void wallpaperArtworkChanged() {
+        if (wallpaperArtwork != null) wallpaperArtwork.changed();
+    }
     void focusPreviewDock(){focusTile(Math.max(0,Math.min(lastFocused,adapter.appCount()-1)));}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==7091&&contentPreview!=null)contentPreview.permissionChanged();}
     HomeWidgets homeWidgets(){return homeWidgets;}
@@ -1591,6 +1614,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         resumed = false;
         root.removeCallbacks(showIdleClock);
         endReorder();   // Home or another app while reordering keeps the order so far
+        wallpaperArtwork.stop();
         wallpaperPlayer.stop();homeBackdrop.stop();
         liveWallpaper.stop();if(contentPreview!=null)contentPreview.stop();
         YouTubePreview.close(this);
@@ -1678,6 +1702,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if(appTitleStyle!=null)appTitleStyle.close();
         if (gameDay != null) gameDay.shutdown();
         unregisterReceiver(packageReceiver);
+        if (wallpaperArtwork != null) wallpaperArtwork.close();
         wallpaperPlayer.close();homeBackdrop.close();
         liveWallpaper.close();if(contentPreview!=null)contentPreview.close();
         ConnectivityManager cm = getSystemService(ConnectivityManager.class);
@@ -2143,9 +2168,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             lp.width = (int) w;
             lp.height = (int) h;
             glass.setLayoutParams(lp);
-            // GlassView draws its slab inset by pad, i.e. exactly over the zoomed tile: same corners as the tile.
-            glass.setRadius(AppAdapter.cornerRadius(artworkWidth, density) * scale+glass.outset());
         }
+        // Radius may change without a new tile size while the settings preview is open.
+        glass.setRadius(AppAdapter.cornerRadius(this, artworkWidth, focusArtwork.height(), density) * scale + glass.outset());
         glassCardW = artworkWidth;
         glassTargetX = x;
         glassTargetY = y;

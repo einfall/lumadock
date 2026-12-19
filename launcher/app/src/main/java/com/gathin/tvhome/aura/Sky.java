@@ -242,7 +242,10 @@ final class Sky extends Scene {
                     android.util.Log.i("TvHome.Aura","sky-plate-ready");
                     plate = made;
                     fadeAt = SystemClock.uptimeMillis();
-                    if (prev == null) story(true);
+                    if (prev == null) {
+                        story(true);
+                        artworkReady(FADE_MS);
+                    }
                     invalidate();
                 });
             });

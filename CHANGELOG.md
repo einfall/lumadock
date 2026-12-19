@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.1 — 2026-12-19
+
+- Publish the visible Home background or Luma screensaver as Android MediaSession artwork under the title Luma Dock. Export the latest completed JPEG to the app's external files for ADB retrieval.
+- Add an optional Christmas dock trim with a snow ridge and a small lit village. Enable it from Dock & Layout → Material.
+
+- Add a native glass Control Center with grouped settings, quick actions and access to the existing app, widget, system and backup editors.
+- Add a Dock & Layout editor with a live Home preview and shallow Layout, Navigation, Material and Position tabs. Adjust values inline without closing the editor or losing the selected setting.
+- Choose rectangular, square or circular app tiles, 50–125% icon size, corner rounding and tile spacing, with 4–8 dock slots. Keep dock placement, navigation and material controls together.
+- Add a wide wallpaper shelf gallery for bundled photos, gradients, live backgrounds and shared favorites, with counts, active and source badges, and access to the full collections. Short OK applies a background without leaving the gallery; holding OK toggles a live favorite. Browsing uses static previews rather than autoplaying videos.
+- Keep reused tile geometry synchronized with dock width changes, including narrow eight-slot layouts and focus bounce. Temporarily hide a content-preview shelf when a scrolling multi-row grid occupies its saved position.
+
 ## 1.2.10 — 2026-11-20
 
 - Use android-youtube-player 13.1.0 with explicit initialization for both the YouTube preview and Home background. Keep preview playback, seeking and sound controls in native Luma Dock buttons.

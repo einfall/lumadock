@@ -123,6 +123,34 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return Math.round(tileWidthPx * DESIGN_H_DP / DESIGN_W_DP);
     }
 
+    /** Appearance-aware overloads; original pure helpers remain the legacy contract. */
+    static int tileWidthPx(Context context, int inner, int gridHeight, int columns, int rows,
+                           boolean title, boolean dock, float density) {
+        int legacy = tileWidthPx(inner, gridHeight, columns, rows, title, dock, density);
+        int spacing = TileStyle.spacingDp(context);
+        int width = TileLayoutPolicy.width(legacy, inner, columns, density,
+                TileStyle.sizePercent(context), spacing, TileStyle.shape(context));
+        return TileStyle.icons(context)
+                ? TileLayoutPolicy.fitSquareRows(width, gridHeight, rows, title, dock, density, spacing)
+                : width;
+    }
+
+    static int tileHeightPx(Context context, int width) {
+        return TileLayoutPolicy.height(width, TileStyle.shape(context));
+    }
+
+    static int tileCellWidthPx(Context context, int inner, int gridHeight, int columns, int rows,
+                               boolean title, boolean dock, float density) {
+        if (!TileStyle.customLayout(context)) return inner / Math.max(1, columns);
+        int legacy = tileWidthPx(inner, gridHeight, columns, rows, title, dock, density);
+        int artwork = tileWidthPx(context, inner, gridHeight, columns, rows, title, dock, density);
+        return TileLayoutPolicy.pitch(artwork, legacy, inner, columns, TileStyle.spacingDp(context));
+    }
+
+    static int itemHeightPx(Context context, int tileHeight, float density) {
+        return tileHeight + Math.round(TileLayoutPolicy.extra(true, TileStyle.spacingDp(context)) * density);
+    }
+
     /** Height of one grid item: the tile, the name label under it and the item's own padding. */
     static int itemHeightPx(int tileHeightPx, float density) {
         return itemHeightPx(tileHeightPx, true, density);
@@ -225,6 +253,80 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final Map<String, String> appLabels, appBanners;
     /** Every app tile is its icon on a card tinted from that icon, never its banner (config.xml, uniform_tiles). */
     private final boolean uniformTiles;
+    private final boolean iconShape;
+    private int layoutInnerWidth, layoutGridHeight;
+    private RecyclerView layoutParent;
+    private int observedInner = -1, observedHeight = -1;
+    private boolean geometryPending;
+    private android.view.ViewTreeObserver.OnGlobalLayoutListener geometryLayout;
+    private final Runnable geometryRefresh = this::refreshGeometry;
+    private final View.OnLayoutChangeListener viewportLayout = (v, l, t, r, b, ol, ot, or, ob) -> viewportChanged();
+
+    @Override public void onAttachedToRecyclerView(@NonNull RecyclerView parent) {
+        super.onAttachedToRecyclerView(parent);
+        layoutParent = parent;
+        observedInner = observedHeight = -1;
+        parent.addOnLayoutChangeListener(viewportLayout);
+        viewportChanged();
+    }
+
+    @Override public void onDetachedFromRecyclerView(@NonNull RecyclerView parent) {
+        parent.removeOnLayoutChangeListener(viewportLayout);
+        parent.removeCallbacks(geometryRefresh);
+        clearGeometryLayout(parent);
+        geometryPending = false;
+        layoutParent = null;
+        super.onDetachedFromRecyclerView(parent);
+    }
+
+    private void viewportChanged() {
+        RecyclerView parent = layoutParent;
+        if (parent == null) return;
+        int inner = parent instanceof DockRecyclerView ? ((DockRecyclerView) parent).baseInnerWidth()
+                : parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
+        int height = parent.getHeight();
+        if (inner <= 0 || height <= 0 || (inner == observedInner && height == observedHeight)) return;
+        observedInner = inner;
+        observedHeight = height;
+        if (!geometryPending) {
+            geometryPending = true;
+            parent.post(geometryRefresh);
+        }
+    }
+
+    private void clearGeometryLayout(RecyclerView parent) {
+        if (geometryLayout != null && parent.getViewTreeObserver().isAlive())
+            parent.getViewTreeObserver().removeOnGlobalLayoutListener(geometryLayout);
+        geometryLayout = null;
+    }
+
+    private void refreshGeometry() {
+        geometryPending = false;
+        RecyclerView parent = layoutParent;
+        if (parent == null || parent.getAdapter() != this || items.isEmpty()) return;
+        if (parent.isComputingLayout()) {
+            geometryPending = true;
+            parent.post(geometryRefresh);
+            return;
+        }
+        clearGeometryLayout(parent);
+        geometryLayout = () -> {
+            clearGeometryLayout(parent);
+            if (layoutParent != parent || parent.getAdapter() != this) return;
+            View item = parent.getFocusedChild();
+            if (item == null) return;
+            View card = item.findViewById(R.id.card);
+            int position = parent.getChildAdapterPosition(item);
+            if (card == null || !card.isFocused() || position == RecyclerView.NO_POSITION) return;
+            if (listener != null) listener.onTileFocused(position, card);
+            else if (folder != null) folder.focused(position, card);
+        };
+        parent.getViewTreeObserver().addOnGlobalLayoutListener(geometryLayout);
+        parent.invalidateItemDecorations();
+        notifyItemRangeChanged(0, getItemCount(), "viewport-geometry");
+        parent.requestLayout();
+    }
+
     /** Packages drawn from their icon and name even when they have a banner (config.xml icon_tiles). */
     private final Set<String> iconTiles;
     private final List<Entry> items = new ArrayList<>();
@@ -269,6 +371,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         this.appLabels = cfg.appLabels;
         this.appBanners = cfg.appBanners;
         this.uniformTiles = cfg.uniformTiles;
+        this.iconShape = TileStyle.icons(ctx);
         // Tiles keep their identity across reload(), so a focused tile stays on its app instead of
         // its view being rebound to whatever app now sits in that slot.
         setHasStableIds(true);
@@ -320,7 +423,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (!seen.add(pkg + '\n' + label)) continue;
             Drawable banner = null;
             // uniform_tiles draws the icon, so an app's banner is never loaded. A module card keeps its banner.
-            if (!(uniformTiles && card == null)) {
+            if (!((uniformTiles || iconShape) && card == null)) {
                 banner = bundledBanner(appBanners.get(pkg));
                 if (banner == null) banner = iconTiles.contains(pkg) ? iconBanner(ri.loadIcon(pm)) : loadBanner(pm, ri);
             }
@@ -518,27 +621,48 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             return new RecyclerView.ViewHolder(row) { };
         }
         View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_app, parent, false);
+        sizeTile(v, parent, viewType);
+        View card = v.findViewById(R.id.card);
+        Holder holder = new Holder(v, listener, animations, advancedEffects, reducedMotion, restNameAlpha, focusMotion);
+        if (folder != null) {
+            View.OnFocusChangeListener tileMotion = card.getOnFocusChangeListener();
+            card.setOnFocusChangeListener((view, focused) -> {
+                tileMotion.onFocusChange(view, focused);
+                int position = holder.getBindingAdapterPosition();
+                if (focused && position != RecyclerView.NO_POSITION) folder.focused(position, view);
+            });
+        }
+        return holder;
+    }
+
+    /** Reused holders must be measured from the current viewport, not their creation-time width. */
+    private void sizeTile(View v, ViewGroup parent, int viewType) {
         float density = parent.getResources().getDisplayMetrics().density;
         int width = parent.getWidth() > 0 ? parent.getWidth() : parent.getMeasuredWidth();
-        int inner = width - parent.getPaddingLeft() - parent.getPaddingRight();
+        int inner = parent instanceof DockRecyclerView ? ((DockRecyclerView) parent).baseInnerWidth()
+                : width - parent.getPaddingLeft() - parent.getPaddingRight();
+        layoutInnerWidth = inner;
+        layoutGridHeight = parent.getHeight();
         int w = folder == null
-                ? tileWidthPx(inner, parent.getHeight(), viewType == 2 ? dockSize : gridColumns, rowsBelowDock, dockTitle, dockRow, density)
+                ? tileWidthPx(ctx, inner, parent.getHeight(), viewType == 2 ? dockSize : gridColumns, rowsBelowDock, dockTitle, dockRow, density)
                 : folder.tileWidth();
-        int h = tileHeightPx(w);
+        int h = tileHeightPx(ctx, w);
         View card = v.findViewById(R.id.card);
         ViewGroup.LayoutParams cardLp = card.getLayoutParams();
-        cardLp.width = w;
-        cardLp.height = h;
-        card.setLayoutParams(cardLp);
+        if (cardLp.width != w || cardLp.height != h) {
+            cardLp.width = w;
+            cardLp.height = h;
+            card.setLayoutParams(cardLp);
+        }
         TextView name = v.findViewById(R.id.name);
         ViewGroup.MarginLayoutParams nameLp = (ViewGroup.MarginLayoutParams) name.getLayoutParams();
         nameLp.width = w;
         nameLp.topMargin = h + Math.round((dockRow ? 7 : 4) * density);
+        int tilePadding = Math.round(TileLayoutPolicy.padding(dockRow, TileStyle.spacingDp(ctx)) * density);
+        v.setPadding(v.getPaddingLeft(), tilePadding, v.getPaddingRight(), tilePadding);
         if (!dockRow) {
-            // Compact spacing (COMPACT_ITEM_EXTRA_DP): 4dp item padding and a 20dp name instead of 8dp and 22dp.
+            // Compact spacing keeps its smaller label and padding baseline.
             nameLp.height = Math.round(20 * density);
-            int pad = Math.round(4 * density);
-            v.setPadding(v.getPaddingLeft(), pad, v.getPaddingRight(), pad);
         }
         if (folder != null) {
             nameLp.topMargin = h + folder.labelGap(h);
@@ -550,8 +674,15 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         name.setLayoutParams(nameLp);
         // A sideways row would stretch a match_parent item across the whole screen: give it a grid column's width.
-        if (singleRow) v.getLayoutParams().width = inner / dockSize;
-        if (uniformTiles) {
+        if (singleRow) {
+            int pitch = tileCellWidthPx(ctx, inner, parent.getHeight(), dockSize, rowsBelowDock, dockTitle, dockRow, density);
+            ViewGroup.LayoutParams itemLp = v.getLayoutParams();
+            if (itemLp.width != pitch) {
+                itemLp.width = pitch;
+                v.setLayoutParams(itemLp);
+            }
+        }
+        if (uniformTiles || iconShape) {
             // tvOS-style tile: a large centred mark, no caption inside the card.
             View icon = v.findViewById(R.id.icon);
             FrameLayout.LayoutParams iconLp = (FrameLayout.LayoutParams) icon.getLayoutParams();
@@ -568,6 +699,14 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             icon.setLayoutParams(iconLp);
             View label = v.findViewById(R.id.label);
             label.setPadding(label.getPaddingLeft(), label.getPaddingTop(), label.getPaddingRight(), Math.round(4f * density));
+        } else {
+            View icon = v.findViewById(R.id.icon);
+            FrameLayout.LayoutParams iconLp = (FrameLayout.LayoutParams) icon.getLayoutParams();
+            iconLp.width = iconLp.height = Math.round(48f * density);
+            iconLp.bottomMargin = Math.round(14f * density);
+            icon.setLayoutParams(iconLp);
+            View label = v.findViewById(R.id.label);
+            label.setPadding(label.getPaddingLeft(), label.getPaddingTop(), label.getPaddingRight(), Math.round(8f * density));
         }
         if (folder != null && folder.isInline()) {
             View icon = v.findViewById(R.id.icon);
@@ -575,22 +714,13 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             iconSize.bottomMargin = 0;
             icon.setLayoutParams(iconSize);
         }
-        Holder holder = new Holder(v, listener, animations, advancedEffects, reducedMotion, restNameAlpha, focusMotion);
-        if (folder != null) {
-            View.OnFocusChangeListener tileMotion = card.getOnFocusChangeListener();
-            card.setOnFocusChangeListener((view, focused) -> {
-                tileMotion.onFocusChange(view, focused);
-                int position = holder.getBindingAdapterPosition();
-                if (focused && position != RecyclerView.NO_POSITION) folder.focused(position, view);
-            });
-        }
-        return holder;
     }
 
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         if (isLibraryAt(position)) return;
         Holder h = (Holder) holder;
+        if (layoutParent != null) sizeTile(h.itemView, layoutParent, getItemViewType(position));
         Entry e = items.get(position);
         if (e.kind == Entry.EMPTY) {
             // A free dock slot keeps its place in the row and the band, but shows nothing and takes no focus.
@@ -605,6 +735,19 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
         h.card.setVisibility(View.VISIBLE);
         h.card.setFocusable(true);
+        int horizontalShift = 0;
+        if (!singleRow && folder == null && TileStyle.customLayout(ctx) && layoutInnerWidth > 0) {
+            int columns = dockRow && position < dockSize ? dockSize : gridColumns;
+            int column = dockRow && position >= dockSize ? (position - dockSize) % columns : position % columns;
+            int legacy = tileWidthPx(layoutInnerWidth, layoutGridHeight, columns, rowsBelowDock,
+                    dockTitle, dockRow, ctx.getResources().getDisplayMetrics().density);
+            int pitch = TileLayoutPolicy.pitch(h.card.getLayoutParams().width, legacy, layoutInnerWidth,
+                    columns, TileStyle.spacingDp(ctx));
+            horizontalShift = TileLayoutPolicy.rowShift(column, columns, layoutInnerWidth, pitch,
+                    ctx.getResources().getBoolean(R.bool.rtl_app_grid));
+        }
+        shiftTile(h.card, horizontalShift);
+        shiftTile(h.name, horizontalShift);
         // The native focus highlight shows through the transparent folder artwork.
         h.card.setDefaultFocusHighlightEnabled(folder == null && !e.folderGlass);
         h.card.setContentDescription(e.kind == Entry.FOLDER ? e.label : null);
@@ -628,8 +771,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         h.card.setTranslationY(focused && advancedEffects && !dockKind ? -4f * ctx.getResources().getDisplayMetrics().density : 0f);
         h.card.setTranslationZ(focused && advancedEffects ? 8f * ctx.getResources().getDisplayMetrics().density : 0f);
         boolean packArtwork = e.banner instanceof IconPackArtwork;
-        h.zoomArtwork = !packArtwork && !e.folderGlass;
-        h.banner.setScaleType(packArtwork ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
+        h.zoomArtwork = !iconShape && !packArtwork && !e.folderGlass;
+        h.banner.setScaleType(iconShape || packArtwork ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
+        int inset = iconShape ? Math.round(h.card.getLayoutParams().height
+                * ("circle".equals(TileStyle.shape(ctx)) ? .14f : .08f)) : 0;
+        h.banner.setPadding(inset, inset, inset, inset);
+        h.icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         float artworkZoom = focused && advancedEffects && focusMotion.zoom && h.zoomArtwork ? 1.035f : 1f;
         h.banner.setScaleX(artworkZoom);
         h.banner.setScaleY(artworkZoom);
@@ -637,8 +784,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         // nothing on every frame; keep it under banners with transparent parts and under icon tiles.
         boolean fullBanner = e.banner != null && e.banner.getOpacity() == PixelFormat.OPAQUE;
         h.card.setBackground(packArtwork || fullBanner || e.folderGlass ? null : h.cardBackground);
-        if (uniformTiles && e.banner == null) {
-            if (e.backdrop == null) e.backdrop = backdrop(e.icon, ambientColorAt(position));
+        if ((uniformTiles && e.banner == null) || (iconShape && !e.folderGlass)) {
+            if (e.backdrop == null) e.backdrop = backdrop(e.icon != null ? e.icon : e.banner, ambientColorAt(position));
             h.card.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, e.backdrop));
         }
         if (e.banner != null) {
@@ -652,7 +799,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             h.icon.setImageDrawable(tileDrawable(e.icon));
             h.icon.setVisibility(View.VISIBLE);
             h.label.setText(e.label);
-            h.label.setVisibility(uniformTiles || (folder != null && folder.isInline()) ? View.GONE : View.VISIBLE);
+            h.label.setVisibility(iconShape || uniformTiles || (folder != null && folder.isInline()) ? View.GONE : View.VISIBLE);
         }
         h.card.invalidateOutline();
         h.card.setForeground(null); // TileEffectsDecoration also allows a rim outside the artwork.
@@ -676,6 +823,15 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
             return true;
         });
+    }
+
+    private static void shiftTile(View view, int offset) {
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
+        if (lp.leftMargin != offset || lp.rightMargin != 0) {
+            lp.leftMargin = offset;
+            lp.rightMargin = 0;
+            view.setLayoutParams(lp);
+        }
     }
 
     private Drawable tileDrawable(Drawable artwork) {
@@ -1090,7 +1246,15 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return 16f * density * Math.min(1f, tileWidthPx / (DESIGN_W_DP * density));
     }
 
+    static float cornerRadius(Context context, int width, int height, float density) {
+        return TileStyle.radius(context, width, height, density);
+    }
+
     static void artBounds(View card, Rect output) {
+        if (TileStyle.icons(card.getContext())) {
+            output.set(0, 0, card.getWidth(), card.getHeight());
+            return;
+        }
         ImageView banner = card.findViewById(R.id.banner);
         Drawable drawable = banner == null ? null : banner.getDrawable();
         if (drawable instanceof IconPackArtwork) {
@@ -1142,7 +1306,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 @Override
                 public void getOutline(View view, Outline outline) {
                     artBounds(view, art);
-                    outline.setRoundRect(art, cornerRadius(art.width(), density));
+                    outline.setRoundRect(art, cornerRadius(view.getContext(), art.width(), art.height(), density));
                 }
             });
             card.setClipToOutline(true);

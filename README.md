@@ -39,9 +39,30 @@ Die gezeigten App-Logos und externen Hintergrundinhalte gehören ihren jeweilige
 - Bildschirmschoner, Sleeptimer mit Countdown und optionale Lautstärkeanzeige über HDMI-CEC oder ein ausgewähltes Sonos-Gerät im Heimnetz.
 - **Info** mit Version, täglicher Update-Prüfung, optionalem Download und geprüftem Android-Installer.
 
+## Neuerungen in 1.3.1
+
+Das neue **Kontrollzentrum** bündelt die Einstellungen und bietet Schnellzugriffe auf Quellen, Netzwerk und Systemfunktionen.
+
+Unter **Dock & Layout** siehst du die Änderungen direkt in einer Vorschau deiner Startseite. Wähle rechteckige, quadratische oder runde App-Kacheln und passe Icon-Größe, Eckenrundung, Abstand und **4–8 Dock-Plätze** an. Layout, Navigation, Material und Position bleiben in vier flachen Tabs; beim Ändern bleibt die Einstellung geöffnet.
+
+Die **Hintergrund-Galerie** zeigt Bilder, Verläufe, Live-Hintergründe und Favoriten in Vorschauzeilen mit Anzahl, Herkunft und aktiver Auswahl. **OK** übernimmt den Hintergrund und lässt die Galerie offen; **langes OK** fügt einen Live-Hintergrund zu den Favoriten hinzu oder entfernt ihn. Über **Alle anzeigen** erreichst du jede Sammlung vollständig. Wechsel und Bildschirmschoner haben eigene Einstiege.
+
+Unter **Dock & Layout → Material → Weihnachtsmodus** lässt sich die Schneekante mit dem Winterdorf oberhalb des Docks einschalten. Das Profil speichert die Auswahl.
+
 ## Download
 
-[Version 1.2.10 herunterladen](https://github.com/einfall/lumadock/releases/tag/v1.2.10). Die signierte APK kann ab Android 8.0 installiert werden. Bestehende Installationen mit derselben Signatur können über **Info** aktualisiert werden.
+[Luma Dock herunterladen](https://github.com/einfall/lumadock/releases/latest). Die signierte APK kann ab Android 8.0 installiert werden. Bestehende Installationen mit derselben Signatur können über **Info** aktualisiert werden.
+
+## Hintergrundbild und MediaSession per ADB
+
+Ab 1.3.1 meldet Luma Dock den sichtbaren Hintergrund oder den eigenen Bildschirmschoner als MediaSession **Luma Dock** mit Artwork. Das Cover wird bei einem Hintergrundwechsel aktualisiert. Bei YouTube verwendet Luma Dock das Vorschaubild des Videos. Beim Bildschirmschoner enthält das Bild die sichtbare Uhr und Szene.
+
+```powershell
+adb shell dumpsys media_session | Select-String LumaDockWallpaper -Context 0,18
+adb pull /sdcard/Android/data/com.gathin.tvhome/files/wallpaper-media/cover.jpg Luma-Dock.jpg
+```
+
+Die Session ist sichtbar, solange Home oder der Luma-Bildschirmschoner aktiv ist. Nach dem Verlassen bleibt das zuletzt gespeicherte JPEG verfügbar. Bei einer eigenen Paket-ID steht deren Name anstelle von `com.gathin.tvhome` im Pfad.
 
 ## Einrichtung auf einen zweiten TV übertragen
 

@@ -13,9 +13,10 @@ import java.util.*;
 import java.util.concurrent.*;
 /** A glass settings list over the actual Home, with three-column media previews. */
 final class DesignStudio {
-    static void show(MainActivity a,Runnable changed){new DesignStudio(a,changed,false);}
+    static void show(MainActivity a,Runnable changed){ControlCenter.show(a,changed);}
     static void showSaver(ClockActivity a){SaverSettings.show(a);}
     static void background(Activity a,String tab){new DesignStudio(a,()->{if(a instanceof MainActivity)((MainActivity)a).refreshLiveWallpaper();},false,tab);}
+    static void favorites(Activity a){background(a,"Favoriten");}
     static void media(Activity a,boolean saver,boolean videos){new DesignStudio(a,()->{},saver,videos?"Live-Hintergründe":"Bilder");}
     private final Activity a;private final Runnable changed;private final boolean saver,standaloneMedia;private final Dialog dialog;
     private final LinearLayout page;private final TextView heading;private final SettingsSheet sheet;
@@ -42,7 +43,7 @@ final class DesignStudio {
         dialog.setOnKeyListener((d,key,e)->{if(key==KeyEvent.KEYCODE_BACK){if(e.getAction()==KeyEvent.ACTION_UP)back();return true;}if(key==KeyEvent.KEYCODE_MENU){View focused=dialog.getCurrentFocus();if(focused!=null&&focused.getTag() instanceof String&&((String)focused.getTag()).startsWith("http"))return false;if(e.getAction()==KeyEvent.ACTION_UP)SettingsPreview.show(a);return true;}return false;});
         dialog.setOnDismissListener(d->{closed=true;closeYouTube();handler.removeCallbacksAndMessages(null);config.unregisterOnSharedPreferenceChangeListener(listener);background.unregisterOnSharedPreferenceChangeListener(listener);live.unregisterOnSharedPreferenceChangeListener(listener);worker.shutdownNow();thumbs.evictAll();});
         config.registerOnSharedPreferenceChangeListener(listener);background.registerOnSharedPreferenceChangeListener(listener);live.registerOnSharedPreferenceChangeListener(listener);
-        if(media!=null)wallpaperPage(media);else root();sheet.show();
+        if("Favoriten".equals(media)){videoPool="favorites";media="Live-Hintergründe";}if(media!=null)wallpaperPage(media);else root();sheet.show();
     }
     private int dp(float n){return SettingsSheet.dp(a,n);}private TextView text(String value,int size){return GlassDialog.text(a,value,size);}
     private GradientDrawable round(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}

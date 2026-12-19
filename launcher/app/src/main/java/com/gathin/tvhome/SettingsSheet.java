@@ -9,6 +9,7 @@ import android.widget.*;
 final class SettingsSheet {
     private static final java.util.Map<Activity,java.util.List<java.lang.ref.WeakReference<Dialog>>> WINDOWS=new java.util.WeakHashMap<>();
     private static final java.util.Map<Dialog,Boolean> SHEETS=new java.util.WeakHashMap<>();
+    private static final java.util.Map<Window,Integer> WIDTHS=new java.util.WeakHashMap<>();
     private static final java.util.Map<Dialog,java.lang.ref.WeakReference<View>> SAVED_FOCUS=new java.util.WeakHashMap<>();
     static void track(Activity a,Dialog dialog){NavigationSounds.attach(a,dialog.getWindow());WINDOWS.computeIfAbsent(a,k->new java.util.ArrayList<>()).add(new java.lang.ref.WeakReference<>(dialog));}
     private static final java.util.Set<Activity> CLOSING=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
@@ -17,7 +18,7 @@ final class SettingsSheet {
     // hide() makes isShowing() false too. Attachment distinguishes a hidden window from a dismissed one.
     static void restoreAfterPlacement(java.util.List<Dialog> hidden){for(Dialog d:hidden)if(d.getWindow()!=null&&d.getWindow().getDecorView().isAttachedToWindow()){d.show();java.lang.ref.WeakReference<View> saved=SAVED_FOCUS.remove(d);View focus=saved==null?null:saved.get();if(focus!=null&&focus.isAttachedToWindow()){focus.requestFocus();focus.post(()->{if(focus.isAttachedToWindow()&&focus.isShown())focus.requestFocus();});}}}
     static void resizeAll(Activity a){java.util.List<java.lang.ref.WeakReference<Dialog>> list=WINDOWS.get(a);if(list!=null)for(java.lang.ref.WeakReference<Dialog> ref:list){Dialog d=ref.get();if(d!=null&&d.isShowing()&&SHEETS.containsKey(d)&&d.getWindow()!=null)size(a,d.getWindow());}}
-    private static void size(Activity a,Window w){int panelWidth=a.getSharedPreferences(Config.SETTINGS_NAME,0).getBoolean("visual_menu_compact",false)?380:424;w.setLayout(dp(a,Math.min(panelWidth,width(a)-32)),Math.max(dp(a,260),a.getResources().getDisplayMetrics().heightPixels-dp(a,28)));}
+    private static void size(Activity a,Window w){int panelWidth=WIDTHS.containsKey(w)?WIDTHS.get(w):a.getSharedPreferences(Config.SETTINGS_NAME,0).getBoolean("visual_menu_compact",false)?380:424;w.setLayout(dp(a,Math.min(panelWidth,width(a)-32)),Math.max(dp(a,260),a.getResources().getDisplayMetrics().heightPixels-dp(a,28)));}
     private static int width(Activity a){return Math.round(a.getResources().getDisplayMetrics().widthPixels/a.getResources().getDisplayMetrics().density);}
     final Activity a;final Dialog dialog;final LinearLayout body;private final TextView backButton,footer;private final LinearLayout panel;private final FrameLayout host,stage,accessory;private java.util.List<Dialog> parents=java.util.Collections.emptyList();
     SettingsSheet(Activity a,String title){
@@ -33,6 +34,9 @@ final class SettingsSheet {
         footer=GlassDialog.text(a,"Live-Vorschau · ◀ ▶ ändern · OK wählen · MENÜ: Vollbild",9);footer.setTextColor(0xFFADB4BE);footer.setPadding(dp(a,6),dp(a,6),0,0);panel.addView(footer);dialog.setContentView(panel);
     }
     void hint(String text){footer.setText(text);}
+    /** A wide editor keeps the same tracked window, live controls and parent-focus restoration. */
+    void wide(int widthDp){Window w=dialog.getWindow();if(w!=null)WIDTHS.put(w,widthDp);}
+    void glass(int radius){GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xED202A35,0xF017202B,0xF50C121B});bg.setCornerRadius(dp(a,radius));bg.setStroke(dp(a,.8f),0x66FFFFFF);panel.setBackground(bg);}
     void backAction(Runnable action){backButton.setOnClickListener(v->action.run());}
     void content(View view){host.removeAllViews();host.addView(view,new FrameLayout.LayoutParams(-1,-1));}
     void preview(View view,int height){accessory.removeAllViews();accessory.addView(view,new FrameLayout.LayoutParams(-1,-1));stage.getLayoutParams().height=dp(a,Math.min(height,112));stage.setVisibility(View.VISIBLE);}

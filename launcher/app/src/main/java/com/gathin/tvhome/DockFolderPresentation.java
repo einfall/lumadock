@@ -159,7 +159,7 @@ final class DockFolderPresentation {
         int maxGrid = Math.max(1, space.height() - headerHeight - 2 * verticalPadding);
         int available = Math.max(dp(108), Math.min(dp(800), screenWidth - dp(44)) - 2 * horizontalPadding);
         int configured = prefs.getInt("dock_columns", config.columns);
-        if (configured < 4 || configured > 7 || !config.dockRow) configured = config.columns;
+        if (configured < 4 || configured > 8 || !config.dockRow) configured = config.columns;
         int count = folder.folderApps.size();
         int columns = inline ? 1 : Math.max(1, Math.min(count, Math.min(configured, available / dp(118))));
         focusScale = FocusStyle.motion(activity, config).scale(config.animations, config.advancedEffects);
@@ -173,9 +173,12 @@ final class DockFolderPresentation {
         int innerWidth = Math.min(available, dp(182) * columns);
         int maxWidth = (int) ((innerWidth / columns - 2 * (focusEdge + dp(5))) / focusScale);
         int heightForArt = (int) ((maxGrid / preferredSlots - labelRoom - 2 * (focusEdge + tileGap()) - 2) / focusScale);
-        tileWidth = inline ? anchor.getWidth() : Math.max(1, Math.min(dp(AppAdapter.DESIGN_W_DP), Math.min(maxWidth,
-                (int) (heightForArt * AppAdapter.DESIGN_W_DP / AppAdapter.DESIGN_H_DP))));
-        int tileHeight = AppAdapter.tileHeightPx(tileWidth);
+        float aspect = TileStyle.icons(activity) ? 1f : AppAdapter.DESIGN_W_DP / AppAdapter.DESIGN_H_DP;
+        int preferredWidth = Math.max(1, Math.min(dp(AppAdapter.DESIGN_W_DP), Math.min(maxWidth,
+                (int) (heightForArt * aspect))));
+        tileWidth = inline ? anchor.getWidth() : Math.max(1, Math.min(Math.min(maxWidth, Math.max(1, (int) (heightForArt * aspect))),
+                Math.round(preferredWidth * (TileStyle.icons(activity) ? .70f : 1f) * TileStyle.sizePercent(activity) / 100f)));
+        int tileHeight = AppAdapter.tileHeightPx(activity, tileWidth);
         int frameOverhang = (int) Math.ceil((focusScale - 1f) * tileHeight / 2 + focusEdge);
         // Only one card is focused. Adjacent cards need one shared gap for its zoom and frame.
         tilePadding = inline ? (frameOverhang + dp(1) + 1) / 2 : labelGap(tileHeight);
@@ -477,7 +480,7 @@ final class DockFolderPresentation {
         int height = Math.round(artwork.height() * scale + 2 * inset);
         if (glass.getWidth() != width || glass.getHeight() != height) {
             glass.setLayoutParams(new FrameLayout.LayoutParams(width, height, Gravity.TOP | Gravity.LEFT));
-            glass.setRadius(AppAdapter.cornerRadius(artwork.width(), density) * scale + glass.outset());
+            glass.setRadius(AppAdapter.cornerRadius(home, artwork.width(), artwork.height(), density) * scale + glass.outset());
         }
         float x = rect.left + artwork.exactCenterX() - width / 2f;
         float y = rect.top + artwork.exactCenterY() - height / 2f;

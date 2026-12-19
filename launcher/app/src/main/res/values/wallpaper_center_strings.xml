@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_center_title">Hintergrund-Galerie</string>
+    <string name="wallpaper_center_hint">OK: sofort anwenden · OK 2 Sekunden halten: Favorit · Zurück: schließen</string>
+    <string name="wallpaper_center_current">Aktuell: %1$s</string>
+    <string name="wallpaper_center_rotation">Wechsel &amp; eigene Quellen</string>
+    <string name="wallpaper_center_saver">Bildschirmschoner einstellen</string>
+    <string name="wallpaper_center_theme">Theme-Hintergrund</string>
+    <string name="wallpaper_center_gradients">Verläufe</string>
+    <string name="wallpaper_center_photos">Bilder</string>
+    <string name="wallpaper_center_live">Live-Hintergründe</string>
+    <string name="wallpaper_center_favorites">Favoriten</string>
+    <string name="wallpaper_center_count">%1$s · %2$d</string>
+    <string name="wallpaper_center_all">Alle anzeigen ›</string>
+    <string name="wallpaper_center_all_description">%1$s · Alle %2$d anzeigen</string>
+    <string name="wallpaper_center_empty_favorites">Noch keine Favoriten. Bei einem Live-Hintergrund OK 2 Sekunden halten.</string>
+    <string name="wallpaper_center_motion">LIVE</string>
+    <string name="wallpaper_center_active">Aktiv</string>
+    <string name="wallpaper_center_favorite_added">Zu Favoriten hinzugefügt</string>
+    <string name="wallpaper_center_favorite_removed">Aus Favoriten entfernt</string>
+</resources>

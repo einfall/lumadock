@@ -27,11 +27,16 @@ public class ClockActivity extends Activity {
         setContentView(R.layout.dream_clock);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE);
+        boolean saverSettings = getIntent().getBooleanExtra("saver_settings", false);
+        boolean visualStudio = getIntent().getBooleanExtra("visual_studio", false);
+        boolean settingsPreview = saverSettings || visualStudio;
         scene = new ClockScene(getWindow().getDecorView());
-        scene.preview(getIntent().getBooleanExtra("saver_settings",false)||getIntent().getBooleanExtra("visual_studio",false));scene.useHomeWallpaper(this);background=new SaverBackground(this,getWindow().getDecorView(),scene);
+        scene.preview(settingsPreview);
+        scene.useHomeWallpaper(this);
+        background = new SaverBackground(this, getWindow(), scene, !settingsPreview);
         android.content.IntentFilter filter=new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF);if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,android.content.Context.RECEIVER_NOT_EXPORTED);else registerReceiver(screen,filter);listening=true;
-        if(getIntent().getBooleanExtra("visual_studio",false))getWindow().getDecorView().post(()->{if(!isFinishing())DesignStudio.showSaver(this);});
-        if(getIntent().getBooleanExtra("saver_settings",false))getWindow().getDecorView().post(()->{if(!isFinishing()){SaverSettings.show(this);if(getIntent().getBooleanExtra("saver_font",false))TypographyPopup.choose(this,Typography.SAVER_CLOCK,getString(R.string.typography_saver),()->{});}});
+        if(visualStudio)getWindow().getDecorView().post(()->{if(!isFinishing())DesignStudio.showSaver(this);});
+        if(saverSettings)getWindow().getDecorView().post(()->{if(!isFinishing()){SaverSettings.show(this);if(getIntent().getBooleanExtra("saver_font",false))TypographyPopup.choose(this,Typography.SAVER_CLOCK,getString(R.string.typography_saver),()->{});}});
     }
 
     @Override
