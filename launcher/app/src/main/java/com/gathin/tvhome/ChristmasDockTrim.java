@@ -5,7 +5,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 
-/** A small, static winter village fitted to the upper edge of the dock. */
+/** A small winter village fitted to the upper edge of the dock. */
 final class ChristmasDockTrim {
     static final String ENABLED = "dock_christmas_trim";
 
@@ -18,22 +18,24 @@ final class ChristmasDockTrim {
     private final float density;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
+    private final ChristmasSleigh sleigh = new ChristmasSleigh();
 
     ChristmasDockTrim(float density) {
         this.density = density;
     }
 
-    void draw(Canvas canvas, RectF dock) {
-        if (dock.isEmpty() || dock.top < 0f || density <= 0f) return;
+    boolean draw(Canvas canvas, RectF dock, long elapsedMs) {
+        if (dock.isEmpty() || dock.top < 0f || density <= 0f) return false;
         float margin = Math.min(16f * density, dock.width() * .06f);
         float left = dock.left + margin;
         float right = dock.right - margin;
         float ground = dock.top;
-        float scale = Math.min(density, Math.min((right - left) / 170f, ground / 34f));
+        float scale = Math.min(density, Math.min((right - left) / 170f, ground / 37f));
 
         int saved = canvas.save();
-        canvas.clipRect(left, Math.max(0, ground - 35f * density), right, ground + 4f * density);
-        if (scale >= .3f * density) {
+        canvas.clipRect(left, Math.max(0, ground - 37f * density), right, ground + 4f * density);
+        boolean hasRoom = scale >= .3f * density;
+        if (hasRoom) {
             int scene = canvas.save();
             canvas.translate(dock.centerX(), ground);
             canvas.scale(scale, scale);
@@ -49,7 +51,9 @@ final class ChristmasDockTrim {
             canvas.restoreToCount(scene);
         }
         ridge(canvas, left, right, ground);
+        if (hasRoom) sleigh.draw(canvas, left, right, ground, scale, elapsedMs);
         canvas.restoreToCount(saved);
+        return hasRoom;
     }
 
     private void ridge(Canvas canvas, float left, float right, float ground) {

@@ -749,7 +749,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         if (dockRow) grid.addItemDecoration(new DockDecoration(dockColumns, density, cinematic, cfg.alwaysShowNames||AppTitleStyle.below(this), cfg.dockOpacity, cfg.dockGlass, cfg.dockEvenPadding, cfg.dockBand,
                 singleRow, singleRow || cfg.dockBandAll,DockStyle.load(this,cfg))
-                .withPageRoom(DockPlacementPopup.pageRoom(this,singleRow)).withChristmas(christmasDockEnabled()));
+                .withPageRoom(DockPlacementPopup.pageRoom(this,singleRow))
+                .withChristmas(christmasDockEnabled(), cfg.animations && !cfg.reducedMotion));
         if (cfg.fadeRows) TopFade.attach(grid, 48 * density);
         // Reduced motion: the tiles are simply there, with no entrance (reloadApps skips it there too).
         if (animations && !reducedMotion) {
@@ -1297,7 +1298,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         ((GridLayoutManager)grid.getLayoutManager()).setSpanCount(singleRow?1:dockRow?dockColumns*COLUMNS:COLUMNS);
         if(tileEffects!=null)tileEffects.dispose();
         while(grid.getItemDecorationCount()>0)grid.removeItemDecorationAt(0);
-        if(dockRow)grid.addItemDecoration(new DockDecoration(dockColumns,density,cinematic,cfg.alwaysShowNames||AppTitleStyle.below(this),cfg.dockOpacity,cfg.dockGlass,cfg.dockEvenPadding,cfg.dockBand,singleRow,singleRow||cfg.dockBandAll,DockStyle.load(this,cfg)).withPageRoom(DockPlacementPopup.pageRoom(this,singleRow)).withChristmas(christmasDockEnabled()));
+        if(dockRow)grid.addItemDecoration(new DockDecoration(dockColumns,density,cinematic,cfg.alwaysShowNames||AppTitleStyle.below(this),cfg.dockOpacity,cfg.dockGlass,cfg.dockEvenPadding,cfg.dockBand,singleRow,singleRow||cfg.dockBandAll,DockStyle.load(this,cfg))
+                .withPageRoom(DockPlacementPopup.pageRoom(this,singleRow))
+                .withChristmas(christmasDockEnabled(), cfg.animations && !cfg.reducedMotion));
         adapter=new AppAdapter(this,this,dockColumns,cfg);Order order=Order.load(Order.file(this));adapter.setSavedOrder(Order.ranks(order,cfg.dockApps),Order.docked(order,cfg.dockApps));grid.setAdapter(adapter);tileEffects=new TileEffectsDecoration(grid,adapter);grid.addItemDecoration(tileEffects);addDockBrowseDecoration();reloadTiles();
         layoutDesignGrid();grid.requestLayout();
         int pos=adapter.positionOf(key);lastFocused=Math.max(0,Math.min(pos>=0?pos:slot,adapter.appCount()-1));lastFocusedKey=adapter.keyAt(lastFocused);

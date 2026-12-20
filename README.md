@@ -39,6 +39,10 @@ Die gezeigten App-Logos und externen Hintergrundinhalte gehören ihren jeweilige
 - Bildschirmschoner, Sleeptimer mit Countdown und optionale Lautstärkeanzeige über HDMI-CEC oder ein ausgewähltes Sonos-Gerät im Heimnetz.
 - **Info** mit Version, täglicher Update-Prüfung, optionalem Download und geprüftem Android-Installer.
 
+## Neuerungen in 1.3.2
+
+Im **Weihnachtsmodus** fährt der Weihnachtsmann mit zwei Rentieren in einer Schleife über die Schneekante. Den Schalter findest du unter **Dock & Layout → Material**.
+
 ## Neuerungen in 1.3.1
 
 Das neue **Kontrollzentrum** bündelt die Einstellungen und bietet Schnellzugriffe auf Quellen, Netzwerk und Systemfunktionen.

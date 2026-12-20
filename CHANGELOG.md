@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2 — 2026-12-20
+
+- Add Santa and two animated reindeer to the Christmas dock trim. The sleigh loops along the snowy edge and stays still when launcher animations are disabled or reduced motion is enabled.
+
 ## 1.3.1 — 2026-12-19
 
 - Publish the visible Home background or Luma screensaver as Android MediaSession artwork under the title Luma Dock. Export the latest completed JPEG to the app's external files for ADB retrieval.

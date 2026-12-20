@@ -3,6 +3,7 @@ package com.gathin.tvhome;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.os.SystemClock;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -16,13 +17,18 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private final RectF rect = new RectF();
     private final DockSurface surface;
     private ChristmasDockTrim christmas;
+    private boolean animateChristmas;
+    private long christmasStartedAt;
+    private long nextChristmasFrameAt;
     private DockStyle custom;
     private float pageRoom;
     private boolean boundsValid;
     private float radius;
     DockDecoration withPageRoom(float room){pageRoom=Math.max(0,room);return this;}
-    DockDecoration withChristmas(boolean enabled) {
+    DockDecoration withChristmas(boolean enabled, boolean animate) {
         christmas = enabled ? new ChristmasDockTrim(density) : null;
+        animateChristmas = animate;
+        christmasStartedAt = SystemClock.uptimeMillis();
         return this;
     }
     boolean bounds(RectF out){out.set(rect);return boundsValid;}
@@ -149,6 +155,15 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     public void onDraw(@NonNull Canvas c,@NonNull RecyclerView parent,@NonNull RecyclerView.State state){
         if(!measureBounds(parent))return;
         if (custom == null ? bandVisible : custom.visible) surface.draw(c, rect, radius, true);
-        if (christmas != null) christmas.draw(c, rect);
+        if (christmas != null) {
+            long now = SystemClock.uptimeMillis();
+            long elapsed = animateChristmas ? now - christmasStartedAt : 0L;
+            boolean drewSleigh = christmas.draw(c, rect, elapsed);
+            if (drewSleigh && animateChristmas && now >= nextChristmasFrameAt && parent.isShown()
+                    && parent.getWindowVisibility() == View.VISIBLE) {
+                nextChristmasFrameAt = now + 33L;
+                parent.postInvalidateDelayed(33L);
+            }
+        }
     }
 }

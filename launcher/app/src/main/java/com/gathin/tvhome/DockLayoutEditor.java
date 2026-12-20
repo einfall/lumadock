@@ -93,7 +93,7 @@ final class DockLayoutEditor {
         switch (selected) {
             case 1: navigation(); break;
             case 2:
-                sheet.toggle("Weihnachtsmodus", "Schneekante und Winterdorf über dem Dock",
+                sheet.toggle("Weihnachtsmodus", "Schneekante, Winterdorf und Rentierschlitten",
                         prefs.getBoolean(ChristmasDockTrim.ENABLED, false),
                         on -> save(prefs.edit().putBoolean(ChristmasDockTrim.ENABLED, on)));
                 DockStylePopup.append(a, () -> { changed.run(); preview.refresh(); }, sheet);
