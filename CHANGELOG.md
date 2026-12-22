@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3 — 2026-12-22
+
+- Add an optional minimal header with a compact clock and weather pill, a separate short-date toggle, and small round action icons at the top of Home.
+- Fade out the dock frame in place when focus moves to the header. Each header control shows focus locally, and Down returns to the last focused dock app.
+
 ## 1.3.2 — 2026-12-20
 
 - Add Santa and two animated reindeer to the Christmas dock trim. The sleigh loops along the snowy edge and stays still when launcher animations are disabled or reduced motion is enabled.

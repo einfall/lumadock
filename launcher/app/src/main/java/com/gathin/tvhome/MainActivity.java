@@ -249,6 +249,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private HeaderLayoutController headerLayout;
     private HomeWidgets homeWidgets;
     private SurfaceThemeController surfaceThemes;
+    private GlassView weatherGlass;
+    private CompactHeader compactHeader;
     private List<RaceWeekend.Race> raceCalendar;
     private View racePanel;
     private TextView raceKicker, raceHeadline, raceSessions;
@@ -878,9 +880,23 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         btnLibraryTop.setVisibility(cfg.libraryButton && cfg.appLibrary ? View.VISIBLE : View.GONE);
         addTopBarApps(cfg.topBarApps, cfg.launchActions);
-        iconOnlyButtons = cfg.iconOnlyButtons;
+        compactHeader = new CompactHeader(this);
+        compactHeader.setId(View.generateViewId());
+        RelativeLayout header = (RelativeLayout) clockBlock.getParent();
+        boolean rtlMenuBar = getResources().getBoolean(R.bool.rtl_menu_bar);
+        FrameLayout compactLane = new FrameLayout(this);
+        RelativeLayout.LayoutParams compactParams = new RelativeLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Math.round(32 * density));
+        compactParams.addRule(rtlMenuBar ? RelativeLayout.ALIGN_END : RelativeLayout.ALIGN_START, R.id.leftBlock);
+        compactParams.addRule(rtlMenuBar ? RelativeLayout.END_OF : RelativeLayout.START_OF, R.id.topButtons);
+        if (rtlMenuBar) compactParams.setMarginStart(Math.round(8 * density));
+        else compactParams.setMarginEnd(Math.round(8 * density));
+        compactParams.addRule(RelativeLayout.ALIGN_BOTTOM, R.id.topButtons);
+        compactLane.addView(compactHeader, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                rtlMenuBar ? Gravity.END : Gravity.START));
+        header.addView(compactLane, compactParams);
         topMenu = cfg.topMenu;
-        wifiIconOnly = iconOnlyButtons && cfg.wifiLabelWidth <= 0;
         if (cfg.wifiStatusColor) {
             wifiPlainTint = btnWifi.getCompoundDrawableTintList();
             wifiOnlineTint = getColorStateList(R.color.pill_icon_online);
@@ -897,34 +913,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             btnWifi.setVisibility(View.GONE);
             ((TextView) btnSettings).setText(R.string.settings);
             ((TextView) btnSettings).setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_settings, 0, 0, 0);
-            if (!iconOnlyButtons) makeIconOnly((TextView) btnSettings);
             btnSettings.setOnClickListener(v -> showTopMenu());
-            // The lone gear sits at the header's middle, not on its bottom line like the row of pills.
             LinearLayout topButtons = findViewById(R.id.topButtons);
-            RelativeLayout.LayoutParams tlp = (RelativeLayout.LayoutParams) topButtons.getLayoutParams();
-            tlp.addRule(RelativeLayout.ALIGN_TOP, R.id.leftBlock);
-            tlp.bottomMargin = 0;
-            topButtons.setLayoutParams(tlp);
             topButtons.setGravity(Gravity.CENTER_VERTICAL);
-        }
-        if (iconOnlyButtons) {
-            if (cfg.wifiLabelWidth > 0) btnWifi.setMaxWidth(Math.round(cfg.wifiLabelWidth * density));
-            else makeIconOnly(btnWifi);
-            makeIconOnly((TextView) btnSettings);
-        }
-        if (cfg.iconOnlyInputs) makeIconOnly((TextView) btnInputs);
-        android.content.SharedPreferences pillChoices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
-        if (pillChoices.contains("pill_text_inputs")) {
-            if (pillChoices.getBoolean("pill_text_inputs", true)) makeLabelled((TextView)btnInputs, getString(R.string.inputs));
-            else makeIconOnly((TextView)btnInputs);
-        }
-        if (pillChoices.contains("pill_text_network")) {
-            wifiIconOnly = !pillChoices.getBoolean("pill_text_network", true);
-            if (wifiIconOnly) makeIconOnly(btnWifi); else makeLabelled(btnWifi, getString(R.string.wifi));
-        }
-        if (pillChoices.contains("pill_text_settings")) {
-            if (pillChoices.getBoolean("pill_text_settings", true)) makeLabelled((TextView)btnSettings, getString(launcherSettingsButton ? R.string.launcher_settings : R.string.settings));
-            else makeIconOnly((TextView)btnSettings);
         }
         btnSettings.setOnLongClickListener(v -> {
             showSettingsMenu();
@@ -933,7 +924,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
         // Keep focus on the top bar at its ends and at the top: Android's focus finder would otherwise
         // jump to a tile far below when there is nothing in that direction.
-        boolean rtlMenuBar = getResources().getBoolean(R.bool.rtl_menu_bar);
         View.OnKeyListener pillKeys = (v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return true;
@@ -942,7 +932,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 focusTile(singleRow ? lastFocused : homeGrid.toDock(lastFocused));
                 return true;
             }
-            int firstButton = findViewById(R.id.weatherBlock).getVisibility() == View.VISIBLE ? R.id.weatherBlock : btnInputs.getVisibility() == View.VISIBLE ? R.id.btnInputs : firstTopButton().getId();
+            View weatherTarget = minimalTopBar ? compactHeader : findViewById(R.id.weatherBlock);
+            int firstButton = weatherTarget.isShown() && weatherTarget.isFocusable() ? weatherTarget.getId()
+                    : btnInputs.getVisibility() == View.VISIBLE ? R.id.btnInputs : firstTopButton().getId();
             int leftButton = rtlMenuBar ? R.id.btnDesign : firstButton;
             int rightButton = rtlMenuBar ? firstButton : R.id.btnDesign;
             if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) return v.getId() == leftButton;
@@ -950,6 +942,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         };
         btnInputs.setOnKeyListener(pillKeys);
         findViewById(R.id.weatherBlock).setOnKeyListener(pillKeys);
+        compactHeader.setOnKeyListener(pillKeys);
         btnWifi.setOnKeyListener(pillKeys);
         btnVpn.setOnKeyListener(pillKeys);
         btnSettings.setOnKeyListener(pillKeys);
@@ -968,16 +961,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         }
         if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
+        applyTopBarLayout(cfg);
+        weatherWidget.attachCompactHeader(compactHeader);
 
         // Hide the glass when focus leaves the tiles.
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldF, newF) -> {
             if (oldF != null && oldF.getId() == R.id.weatherBlock) {
                 oldF.animate().cancel();oldF.setScaleX(1f);oldF.setScaleY(1f);
+                if (weatherGlass != null) {
+                    weatherGlass.setVisibility(View.INVISIBLE);
+                    weatherGlass.stopShine();
+                }
             }
             if (folderList != null && newF != null && !folderList.ownsFocus(newF)) closeFolderList();
             boolean onTile = newF != null && newF.getId() == R.id.card && focusedTilePosition() >= 0;
+            if (!onTile) hideGlass();
             if (newF != null && newF.getId() == R.id.weatherBlock) showWeatherGlass(newF);
-            else if (!onTile) hideGlass();
         });
 
         root.getViewTreeObserver().addOnPreDrawListener(() -> {
@@ -1010,7 +1009,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         headerLayout=new HeaderLayoutController(this,cfg);
         MenuGlyphs.init(this);appTitleStyle=new AppTitleStyle(this,heroName);contentPreview=new ContentPreviewShelf(this,root);
-        homeWidgets=new HomeWidgets(this,systemStats,headerLayout);surfaceThemes=new SurfaceThemeController(this,()->{systemStats.refreshStyle();homeWidgets.refreshStyle();});
+        homeWidgets=new HomeWidgets(this,systemStats,headerLayout);surfaceThemes=new SurfaceThemeController(this,topAppButtons,()->{systemStats.refreshStyle();homeWidgets.refreshStyle();});
         // Not after recreate(): the launch intent survives it and would open the settings again.
         if (savedInstanceState == null && !openLauncherSettingsIfAsked(getIntent())) openInputsIfAsked(getIntent());
     }
@@ -1304,12 +1303,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         adapter=new AppAdapter(this,this,dockColumns,cfg);Order order=Order.load(Order.file(this));adapter.setSavedOrder(Order.ranks(order,cfg.dockApps),Order.docked(order,cfg.dockApps));grid.setAdapter(adapter);tileEffects=new TileEffectsDecoration(grid,adapter);grid.addItemDecoration(tileEffects);addDockBrowseDecoration();reloadTiles();
         layoutDesignGrid();grid.requestLayout();
         int pos=adapter.positionOf(key);lastFocused=Math.max(0,Math.min(pos>=0?pos:slot,adapter.appCount()-1));lastFocusedKey=adapter.keyAt(lastFocused);
-        FocusStyle.apply(glass,this);idleClockMs=cfg.homeIdleClockMinutes*MINUTE_MS;
-        android.content.SharedPreferences p=getSharedPreferences(Config.SETTINGS_NAME,MODE_PRIVATE);
-        setPillLabel((TextView)btnInputs,p.getBoolean("pill_text_inputs",!cfg.iconOnlyInputs),getString(R.string.inputs));
-        wifiIconOnly=!p.getBoolean("pill_text_network",!(cfg.iconOnlyButtons&&cfg.wifiLabelWidth<=0));
-        setPillLabel(btnWifi,!wifiIconOnly,getString(R.string.wifi));updateWifiLabel();
-        setPillLabel(findViewById(R.id.btnSettings),p.getBoolean("pill_text_settings",!cfg.iconOnlyButtons),getString(launcherSettingsButton?R.string.launcher_settings:R.string.settings));
+        FocusStyle.apply(glass,this);
+        if (weatherGlass != null) FocusStyle.apply(weatherGlass,this);
+        idleClockMs=cfg.homeIdleClockMinutes*MINUTE_MS;
+        applyTopBarLayout(cfg);
+        updateWifiLabel();
         weatherWidget.start();updateSleepPill();
         grid.post(()->{int position=lastFocused;RecyclerView.ViewHolder vh=grid.findViewHolderForAdapterPosition(position);View card=vh==null?null:vh.itemView.findViewById(R.id.card);if(card!=null){card.requestFocus();onTileFocused(position,card);}});
     }
@@ -1433,7 +1431,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         hero.animate().cancel();
     }
     HeaderLayoutController headerLayout(){return headerLayout;}
-    void refreshHeaderLayout(){if(headerLayout!=null)headerLayout.apply();if(resumed)weatherWidget.start();grid.post(this::refitGlass);}
+    void refreshHeaderLayout() {
+        if (headerLayout != null) headerLayout.apply();
+        configureCompactHeader(getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE));
+        if (resumed) weatherWidget.start();
+        grid.post(this::refitGlass);
+    }
     void refreshDockStyle(){
         if(isFinishing())return;DockStyle style=DockStyle.load(this,liveDesignConfig);
         for(int i=0;i<grid.getItemDecorationCount();i++)if(grid.getItemDecorationAt(i) instanceof DockDecoration)((DockDecoration)grid.getItemDecorationAt(i)).setStyle(style);
@@ -1443,7 +1446,54 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     void previewYouTube(boolean showing){if(liveWallpaper!=null)liveWallpaper.preview(showing);}
     void settleLiveWallpaperInput(){grid.postDelayed(()->{if(!isFinishing()&&!isDestroyed())refreshDesignPreview();},250);}
 
-    private void setPillLabel(TextView pill,boolean text,String label){if(text)makeLabelled(pill,label);else makeIconOnly(pill);pill.requestLayout();}
+    private void applyTopBarLayout(Config cfg) {
+        SharedPreferences prefs = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
+        boolean minimal = prefs.getBoolean(TopBarStyle.MINIMAL, false);
+        if (minimal != minimalTopBar) vpnPillState = VpnBadge.PILL_HIDDEN;
+        minimalTopBar = minimal;
+        configureCompactHeader(prefs);
+        if (headerLayout != null) headerLayout.apply();
+        boolean inputsLabel = !minimal && prefs.getBoolean("pill_text_inputs", !cfg.iconOnlyInputs);
+        boolean wifiLabel = !minimal && prefs.getBoolean("pill_text_network", !cfg.iconOnlyButtons || cfg.wifiLabelWidth > 0);
+        boolean settingsLabel = !minimal && prefs.getBoolean("pill_text_settings", !cfg.iconOnlyButtons && !topMenu);
+        setPillLabel((TextView) btnInputs, inputsLabel, getString(R.string.inputs));
+        wifiIconOnly = !wifiLabel;
+        btnWifi.setMaxWidth(Math.round((cfg.iconOnlyButtons && cfg.wifiLabelWidth > 0 ? cfg.wifiLabelWidth : 180) * density));
+        setPillLabel(btnWifi, wifiLabel, getString(R.string.wifi));
+        setPillLabel(findViewById(R.id.btnSettings), settingsLabel,
+                getString(launcherSettingsButton && !topMenu ? R.string.launcher_settings : R.string.settings));
+        setPillLabel(btnVpn, !minimal, getString(vpnPillState == VpnBadge.PILL_OFF ? R.string.vpn_off : R.string.vpn));
+        ViewGroup bar = findViewById(R.id.topButtons);
+        RelativeLayout.LayoutParams barParams = (RelativeLayout.LayoutParams) bar.getLayoutParams();
+        barParams.removeRule(RelativeLayout.ALIGN_PARENT_TOP);
+        barParams.removeRule(RelativeLayout.ALIGN_TOP);
+        barParams.removeRule(RelativeLayout.ALIGN_BOTTOM);
+        if (minimal) {
+            barParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        } else {
+            barParams.addRule(RelativeLayout.ALIGN_BOTTOM, R.id.leftBlock);
+            if (topMenu) barParams.addRule(RelativeLayout.ALIGN_TOP, R.id.leftBlock);
+        }
+        barParams.bottomMargin = minimal || topMenu ? 0 : Math.round(6 * density);
+        bar.setLayoutParams(barParams);
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            if (bar.getChildAt(i) instanceof TextView) {
+                TextView button = (TextView) bar.getChildAt(i);
+                TopBarStyle.layout(button, minimal, topAppButtons.contains(button));
+            }
+        }
+        if (surfaceThemes != null) surfaceThemes.apply();
+    }
+
+    private void configureCompactHeader(SharedPreferences prefs) {
+        compactHeader.configure(minimalTopBar, prefs.getBoolean(HeaderLayoutController.P + "show_clock", true),
+                prefs.getBoolean(CompactHeader.SHOW_DATE, false));
+    }
+
+    private static void setPillLabel(TextView pill, boolean text, String label) {
+        pill.setText(text ? label : null);
+        pill.setContentDescription(label);
+    }
     private void updateSleepPill(){
         if(btnSleep==null)return;boolean show=getSharedPreferences(Config.SETTINGS_NAME,MODE_PRIVATE).getBoolean(SleepTimer.SHOW,false);btnSleep.setVisibility(show?View.VISIBLE:View.GONE);
         long end=SleepTimer.end(this);int ink=SleepPolicy.color(android.os.SystemClock.elapsedRealtime(),end);
@@ -2250,29 +2300,44 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         scheduleFolderPreview();
     }
 
-    /** Reuse the app tiles' glass, radius and focus scale for the weather field. */
+    /** Weather uses the same material in a separate frame anchored to the header. */
     private void showWeatherGlass(View weather) {
-        cancelDockBrowse();cancelGlassReveal();focusedGlassKey="";
-        glass.setVisibility(View.VISIBLE);
-        if(tileEffects!=null)tileEffects.focusChanged(RecyclerView.NO_POSITION);
-        if (weather.getWidth() == 0) { weather.post(() -> { if(weather.isFocused()) showWeatherGlass(weather); }); return; }
-        grid.stopScroll();springX.cancel();springY.cancel();
-        glassScrollShift=0;glassScrollShiftX=0;
-        Rect bounds=new Rect(0,0,weather.getWidth(),weather.getHeight());
-        if(headerLayout!=null)bounds.set(headerLayout.bounds("weather"));else root.offsetDescendantRectToMyCoords(weather,bounds);
-        float scale=!animations?1f:advancedEffects?1.12f:1.10f,pad=glass.padding();
-        float width=weather.getWidth()*scale+2*(pad+glass.outset()),height=weather.getHeight()*scale+2*(pad+glass.outset());
-        ViewGroup.LayoutParams lp=glass.getLayoutParams();
-        if(lp.width!=(int)width||lp.height!=(int)height){lp.width=(int)width;lp.height=(int)height;glass.setLayoutParams(lp);}
-        glass.setRadius(AppAdapter.cornerRadius(weather.getWidth(),density)*scale+glass.outset());
-        glass.setAccent(festive?festival.accentColor():0);glassAccent=0;int weatherFrame=FocusStyle.fixed(FocusStyle.color(this));if(weatherFrame!=0)glass.setFocusColor(weatherFrame);glass.focusChanged("weather");
-        glassTargetX=bounds.exactCenterX()-width/2;glassTargetY=bounds.exactCenterY()-height/2;
+        if (weather.getWidth() == 0) {
+            weather.post(() -> { if (weather.isFocused() && weather.getWidth() > 0) showWeatherGlass(weather); });
+            return;
+        }
+        if (weatherGlass == null) {
+            weatherGlass = new GlassView(this, null);
+            weatherGlass.setStyle(liveDesignConfig.glassStyle);
+            weatherGlass.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            weatherGlass.setVisibility(View.INVISIBLE);
+            root.addView(weatherGlass, root.indexOfChild(glass) + 1, new FrameLayout.LayoutParams(0, 0));
+        }
+        if (weatherGlass.getVisibility() != View.VISIBLE) FocusStyle.apply(weatherGlass, this);
+        Rect bounds = new Rect(0, 0, weather.getWidth(), weather.getHeight());
+        if (headerLayout != null) bounds.set(headerLayout.bounds("weather"));
+        else root.offsetDescendantRectToMyCoords(weather, bounds);
+        float scale = !animations ? 1f : advancedEffects ? 1.12f : 1.10f;
+        float padding = weatherGlass.padding() + weatherGlass.outset();
+        int width = Math.round(weather.getWidth() * scale + 2 * padding);
+        int height = Math.round(weather.getHeight() * scale + 2 * padding);
+        ViewGroup.LayoutParams lp = weatherGlass.getLayoutParams();
+        if (lp.width != width || lp.height != height) {
+            lp.width = width;
+            lp.height = height;
+            weatherGlass.setLayoutParams(lp);
+        }
+        weatherGlass.setRadius(AppAdapter.cornerRadius(weather.getWidth(), density) * scale + weatherGlass.outset());
+        weatherGlass.setAccent(festive ? festival.accentColor() : 0);
+        int color = FocusStyle.fixed(FocusStyle.color(this));
+        if (color != 0) weatherGlass.setFocusColor(color);
+        weatherGlass.setTranslationX(bounds.exactCenterX() - width / 2f);
+        weatherGlass.setTranslationY(bounds.exactCenterY() - height / 2f);
+        weatherGlass.setVisibility(View.VISIBLE);
+        weatherGlass.focusChanged("weather");
         weather.animate().cancel();
-        if(animations&&!reducedMotion)weather.animate().scaleX(scale).scaleY(scale).setDuration(180).start();
-        else {weather.setScaleX(scale);weather.setScaleY(scale);}
-        if(!glassShown||!animations||reducedMotion){glass.setTranslationX(glassTargetX);glass.setTranslationY(glassTargetY);}
-        else {springX.animateToFinalPosition(glassTargetX);springY.animateToFinalPosition(glassTargetY);}
-        glass.animate().cancel();glass.setAlpha(1f);glassShown=true;glassCardW=0;
+        if (animations && !reducedMotion) weather.animate().scaleX(scale).scaleY(scale).setDuration(180).start();
+        else { weather.setScaleX(scale); weather.setScaleY(scale); }
     }
 
     /** Refits the glass to the focused holder once the grid layout and tile dimensions settle. */
@@ -2654,6 +2719,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void hideGlass() {
         cancelDockBrowse();cancelGlassReveal();focusedGlassKey="";
+        springX.cancel();springY.cancel();glass.stopShine();
         if (dockCounter != null) dockCounter.hide();
         if(tileEffects!=null)tileEffects.focusChanged(RecyclerView.NO_POSITION);
         if (!glassShown) return;
@@ -2928,6 +2994,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void updateClockVisibility() {
         boolean valid = System.currentTimeMillis() >= TIME_VALID_AFTER_MS;
         clockBlock.setVisibility(valid ? View.VISIBLE : View.INVISIBLE);
+        if (compactHeader != null) compactHeader.timeValid(valid);
         handler.removeCallbacks(clockCheck);
         if (valid) {
             updateGreeting();
@@ -3186,7 +3253,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // With a VPN app configured, a VPN that is down matters too: show a red "VPN off" capsule then.
         boolean vpnDown = !vpn && online && !vpnApp.isEmpty();
         if (vpnPill) updateVpnPill(vpn);
-        if ((vpn || vpnDown) && !vpnPill) {
+        CharSequence label = text;
+        if (wifiIconOnly && (vpn || vpnDown) && !vpnPill) {
+            label = text + " · " + getString(vpn ? R.string.vpn : R.string.vpn_off);
+        } else if ((vpn || vpnDown) && !vpnPill) {
             // Network name, then the green lock-and-VPN (or red "VPN off") capsule drawn in place of the word.
             String badge = getString(vpn ? R.string.vpn : R.string.vpn_off);
             VpnBadge span = new VpnBadge(vpn ? getDrawable(R.drawable.ic_lock) : null, density);
@@ -3208,15 +3278,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // The space stays even then: a line holding only the span gets no font metrics and collapses.
             boolean stub = name.length() < text.length() && name.length() < 5;
             text = stub || icon == R.drawable.ic_ethernet ? "" : name;
-            SpannableString label = new SpannableString(text + " " + badge);
-            label.setSpan(span, text.length() + 1, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            if (!TextUtils.equals(btnWifi.getText(), label)) btnWifi.setText(label);
-        } else if (!TextUtils.equals(btnWifi.getText(), text)) {
-            btnWifi.setText(text);
+            SpannableString decorated = new SpannableString(text + " " + badge);
+            decorated.setSpan(span, text.length() + 1, decorated.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            label = decorated;
         }
         if (wifiIconOnly) {
-            btnWifi.setContentDescription(btnWifi.getText());
-            btnWifi.setText(null);
+            btnWifi.setContentDescription(label);
+            if (btnWifi.length() > 0) btnWifi.setText(null);
+        } else if (!TextUtils.equals(btnWifi.getText(), label)) {
+            btnWifi.setText(label);
+            btnWifi.setContentDescription(label);
         }
         if (festive && diya != null) {
             if (online && flame == 0) flame = 3;   // online some other way (cellular, USB tethering)
@@ -3226,18 +3297,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (icon != wifiIcon) {
                 wifiIcon = icon;
                 btnWifi.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
+                if (minimalTopBar) TopBarStyle.sizeIcon(btnWifi, true, false);
             }
             ColorStateList tint = online ? wifiOnlineTint : wifiPlainTint;
             // wifi_status_warnings: orange while connected but not validated (a captive portal), red while offline.
             if (wifiNoInternetTint != null) tint = !online ? wifiOfflineTint : validated ? wifiOnlineTint : wifiNoInternetTint;
-            if (wifiOnlineTint != null && btnWifi.getCompoundDrawableTintList() != tint) {
+            if (minimalTopBar) {
+                btnWifi.setCompoundDrawableTintList(tint == null ? TopBarStyle.INK
+                        : TopBarStyle.statusInk(tint.getDefaultColor()));
+            } else if (wifiOnlineTint != null && btnWifi.getCompoundDrawableTintList() != tint) {
                 btnWifi.setCompoundDrawableTintList(tint);
             }
         }
     }
 
-    /** config.xml icon_only_buttons. */
-    private boolean iconOnlyButtons;
+    private boolean minimalTopBar;
     /** config.xml top_menu: Inputs, Wi-Fi and Settings folded into one gear. */
     private boolean topMenu;
     /** show_inputs_pill as configured: top_menu clears showInputsPill, so its Inputs row reads this. */
@@ -3255,24 +3329,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean libraryFromTopBar;
     /** The open library came from the VPN pill (vpn_pill, no VPN app): closing it returns there while the pill still shows. */
     private boolean libraryFromVpnPill;
-
-    /** Turns a labelled top pill into the round TopButtonIcon shape: no text, the icon centred by even padding. */
-    private void makeLabelled(TextView pill, String label) {
-        pill.setText(label); pill.setContentDescription(label);
-        pill.setPaddingRelative(Math.round(16*density),0,Math.round(20*density),0);
-        pill.setCompoundDrawablePadding(Math.round(9*density));
-        pill.getLayoutParams().width=ViewGroup.LayoutParams.WRAP_CONTENT;
-    }
-
-    private void makeIconOnly(TextView pill) {
-        pill.setContentDescription(pill.getText());
-        pill.setText(null);
-        pill.setMaxWidth(Integer.MAX_VALUE);
-        int pad = Math.round(10 * density);
-        pill.setPaddingRelative(pad, 0, pad, 0);
-        pill.setCompoundDrawablePadding(0);
-        pill.getLayoutParams().width = Math.round(42 * density);
-    }
 
     // ---- festive skin ------------------------------------------------------------------------------
 
@@ -3370,14 +3426,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             vpnPillState = state;
             boolean up = state == VpnBadge.PILL_UP;
             // The state colour at rest (the pill is an outline then), the contrasting ink on the solid focused fill.
-            ColorStateList ink = new ColorStateList(
+            ColorStateList ink = minimalTopBar ? TopBarStyle.statusInk(up ? VpnBadge.GREEN : VpnBadge.RED)
+                    : new ColorStateList(
                     new int[][]{new int[]{android.R.attr.state_focused}, new int[0]},
                     new int[]{VpnBadge.pillInkColor(up, true), VpnBadge.pillInkColor(up, false)});
-            btnVpn.setText(up ? R.string.vpn : R.string.vpn_off);
+            setPillLabel(btnVpn, !minimalTopBar, getString(up ? R.string.vpn : R.string.vpn_off));
             btnVpn.setTextColor(ink);
             btnVpn.setBackground(VpnBadge.pillBackground(up, density));
-            btnVpn.setCompoundDrawablesRelativeWithIntrinsicBounds(up ? R.drawable.ic_lock : 0, 0, 0, 0);
+            btnVpn.setCompoundDrawablesRelativeWithIntrinsicBounds(up || minimalTopBar ? R.drawable.ic_lock : 0, 0, 0, 0);
             btnVpn.setCompoundDrawableTintList(ink);
+            TopBarStyle.layout(btnVpn, minimalTopBar, false);
         }
         btnVpn.setVisibility(View.VISIBLE);if(surfaceThemes!=null)surfaceThemes.apply();
     }

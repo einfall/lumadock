@@ -55,6 +55,7 @@ final class WeatherWidget {
     private boolean active,busy,closed;
 
     private android.app.Dialog details;
+    private CompactHeader compactHeader;
 
     private final Runnable tick=()->{if(active){refresh();schedule();}};
 
@@ -92,6 +93,12 @@ final class WeatherWidget {
     void stop(){active=false;main.removeCallbacks(tick);if(details!=null)details.dismiss();}
 
     void close(){closed=true;stop();worker.shutdownNow();}
+
+    void attachCompactHeader(CompactHeader header) {
+        compactHeader = header;
+        header.setOnClickListener(v -> showDetails());
+        render();
+    }
 
     private int intervalMinutes(){return WeatherPolicy.intervalMinutes(saved.getInt(WeatherPolicy.INTERVAL_KEY,WeatherPolicy.DEFAULT_MINUTES));}
 
@@ -154,11 +161,19 @@ final class WeatherWidget {
 
     private void render() {
 
-        host.setVisibility(!configured()?View.GONE:HeaderLayoutController.weatherShown(activity)?View.VISIBLE:View.INVISIBLE);if(!configured()||!HeaderLayoutController.weatherShown(activity))return;
+        boolean configured = configured();
+        boolean visible = configured && HeaderLayoutController.weatherShown(activity);
+        boolean compact = compactHeader != null && compactHeader.compact();
+        host.setVisibility(!configured ? View.GONE : visible && !compact ? View.VISIBLE : View.INVISIBLE);
+        if (!visible) {
+            if (compactHeader != null) compactHeader.weather(null, "", null);
+            return;
+        }
 
         String name=saved.getString("city","");city.setText(name);
         city.setVisibility(saved.getBoolean("show_city",true)?View.VISIBLE:View.GONE);
 
+        String code = "";
         try {
 
             JSONObject data=new JSONObject(saved.getString("cache",""));
@@ -167,7 +182,8 @@ final class WeatherWidget {
 
             String temp=Long.toString(Math.round(values.getDouble("temp")));
 
-            temperature.setText(temp+"°");icon.setCode(condition.optString("icon"));
+            code = condition.optString("icon");
+            temperature.setText(temp+"°");icon.setCode(code);
 
             long fetched=saved.getLong("fetched",0);
 
@@ -188,6 +204,7 @@ final class WeatherWidget {
             host.setContentDescription(name+": "+activity.getString(saved.getInt("error",R.string.weather_loading)));
 
         }
+        if (compactHeader != null) compactHeader.weather(temperature.getText(), code, host.getContentDescription());
 
     }
 

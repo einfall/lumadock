@@ -39,6 +39,12 @@ Die gezeigten App-Logos und externen Hintergrundinhalte gehören ihren jeweilige
 - Bildschirmschoner, Sleeptimer mit Countdown und optionale Lautstärkeanzeige über HDMI-CEC oder ein ausgewähltes Sonos-Gerät im Heimnetz.
 - **Info** mit Version, täglicher Update-Prüfung, optionalem Download und geprüftem Android-Installer.
 
+## Neuerungen in 1.3.3
+
+Unter **Design & Apps → Uhr & Wetter → Minimale Kopfzeile** kannst du oben eine kompakte Leiste mit Uhrzeit, Wetter und runden Symbolen einschalten. **Datum in kompakter Leiste** ergänzt ein Kurzdatum. Mit **OK** auf der Wetterleiste öffnest du die Wetterdetails.
+
+Beim Wechsel nach oben blendet der Fokusrahmen im Dock aus. Die Kopfzeile zeigt den Fokus direkt am gewählten Element. **Runter** führt zurück zur zuvor ausgewählten App.
+
 ## Neuerungen in 1.3.2
 
 Im **Weihnachtsmodus** fährt der Weihnachtsmann mit zwei Rentieren in einer Schleife über die Schneekante. Den Schalter findest du unter **Dock & Layout → Material**.

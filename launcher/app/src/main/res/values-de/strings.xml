@@ -4,6 +4,11 @@
     <string name="inputs">Quellen</string>
     <string name="wifi">WLAN</string>
     <string name="settings">Einstellungen</string>
+    <string name="top_bar_minimal">Minimale Kopfzeile</string>
+    <string name="top_bar_minimal_hint">Kompakte Uhr und Wetteranzeige mit kleinen runden Symbolen.</string>
+    <string name="top_bar_minimal_date">Datum in kompakter Leiste</string>
+    <string name="top_bar_minimal_date_hint">Ein kurzes Datum in der Minimalansicht anzeigen.</string>
+    <string name="top_bar_normal_positions">Die Positionen von Uhr, Datum und Wetter gelten in der normalen Ansicht.</string>
     <string name="choose_input">Quellen</string>
     <string name="connected">Verbunden</string>
     <string name="standby">Standby</string>

@@ -14,7 +14,7 @@ final class HeaderLayoutController implements PlacementTarget {
     private final android.widget.TextClock dateClock;private final CharSequence date12,date24;private final int dateHeight;private final int greetingWidth,dateWidth,dividerVisibility;private final float dateWeight,headerElevation;
     private boolean pending,closed;private String previewKey;private int previewX,previewY;
     private final ViewTreeObserver.OnGlobalLayoutListener layout=()->schedule();
-    private final SharedPreferences.OnSharedPreferenceChangeListener listener=(p,key)->{if(key!=null&&(key.startsWith(P)||key.startsWith("system_stats_")))schedule();};
+    private final SharedPreferences.OnSharedPreferenceChangeListener listener=(p,key)->{if(key!=null&&(key.startsWith(P)||key.startsWith("system_stats_")||TopBarStyle.MINIMAL.equals(key)))schedule();};
     HeaderLayoutController(Activity a,Config cfg){
         this.a=a;root=a.findViewById(R.id.root);prefs=a.getSharedPreferences(Config.SETTINGS_NAME,0);density=a.getResources().getDisplayMetrics().density;greetingDefault=cfg.showGreeting;statsDefault=cfg.showStats;
         for(int i=0;i<views.length;i++){views[i]=a.findViewById(IDS[i]);for(View v=views[i];v.getParent() instanceof ViewGroup;){ViewGroup parent=(ViewGroup)v.getParent();parent.setClipChildren(false);parent.setClipToPadding(false);v=parent;}}
@@ -47,10 +47,11 @@ final class HeaderLayoutController implements PlacementTarget {
         LinearLayout.LayoutParams date=(LinearLayout.LayoutParams)views[2].getLayoutParams();int dh=two?Math.round(26*density):dateHeight;if(date.height!=dh){date.height=dh;views[2].setLayoutParams(date);resized=true;}int dw=custom?Math.round((two?260:154)*density):dateWidth;float weight=custom?0:dateWeight;if(date.width!=dw||date.weight!=weight){date.width=dw;date.weight=weight;views[2].setLayoutParams(date);resized=true;}
         View stats=a.findViewById(R.id.stats);int cardWidth=Math.max(1,Math.min(Math.round(140*density),(stats.getWidth()-Math.round(15*density))/3));
         for(int i=4;i<7;i++){LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)views[i].getLayoutParams();int w=custom?cardWidth:0;float wt=custom?0:1;if(lp.width!=w||lp.weight!=wt){lp.width=w;lp.weight=wt;views[i].setLayoutParams(lp);resized=true;}}
-        for(int i=0;i<3;i++){int visibility=shown(KEYS[i])?View.VISIBLE:View.INVISIBLE;if(views[i].getVisibility()!=visibility)views[i].setVisibility(visibility);}
+        boolean compact=prefs.getBoolean(TopBarStyle.MINIMAL,false);
+        for(int i=0;i<3;i++){int visibility=shown(KEYS[i])&&(!compact||i==0)?View.VISIBLE:View.INVISIBLE;if(views[i].getVisibility()!=visibility)views[i].setVisibility(visibility);}
         if(!weatherShown(a)&&views[3].getVisibility()==View.VISIBLE)views[3].setVisibility(View.INVISIBLE);
-        a.findViewById(R.id.ampm).setVisibility(shown("clock")?View.VISIBLE:View.INVISIBLE);
-        a.findViewById(R.id.clockDivider).setVisibility(custom||!shown("clock")||(!shown("date")&&!shown("weather"))?View.INVISIBLE:dividerVisibility);
+        a.findViewById(R.id.ampm).setVisibility(!compact&&shown("clock")?View.VISIBLE:View.INVISIBLE);
+        a.findViewById(R.id.clockDivider).setVisibility(compact||custom||!shown("clock")||(!shown("date")&&!shown("weather"))?View.INVISIBLE:dividerVisibility);
         ((View)a.findViewById(R.id.leftBlock).getParent()).setElevation(custom?2*density:headerElevation);
         if(resized){schedule();return;}
         int[][] base=new int[7][2],size=new int[7][2];for(int i=0;i<7;i++){base[i]=base(views[i]);size[i]=size(KEYS[i]);}

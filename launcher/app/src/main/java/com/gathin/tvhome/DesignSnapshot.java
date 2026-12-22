@@ -43,6 +43,7 @@ final class DesignSnapshot {
                 SystemStatsWidget.SECONDS, QuoteFeed.MINUTES, ContentPreviewData.Y);
         add(HOME, Boolean.class, "dock_only", "dock_wrap", "dock_counter", "animations", "advanced_effects",
                 "pill_text_inputs", "pill_text_network", "pill_text_settings", "visual_menu_compact",
+                TopBarStyle.MINIMAL, CompactHeader.SHOW_DATE,
                 DockPlacementPopup.ENABLED, DockPlacementPopup.DOTS, DockMoveController.FREE,
                 DockStyle.VISIBLE, DockStyle.RIM, DockStyle.GLOSS, ChristmasDockTrim.ENABLED,
                 DockStyle.key("quickaccess", DockStyle.RIM),

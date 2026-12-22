@@ -32,6 +32,11 @@
     <string name="menu_idle_hint">Effekte aller nicht ausgewählten App-Kacheln</string>
     <string name="menu_selected_hint">Farbe, Glas, Linie und Rahmenabstand</string>
     <string name="menu_labels">ICON + TEXT</string>
+    <string name="top_bar_minimal">Minimal top bar</string>
+    <string name="top_bar_minimal_hint">Compact clock and weather with small round buttons.</string>
+    <string name="top_bar_minimal_date">Date in compact bar</string>
+    <string name="top_bar_minimal_date_hint">Add a short date to the minimal view.</string>
+    <string name="top_bar_normal_positions">Clock, date and weather positions apply to the regular view.</string>
     <string name="menu_sources">Quellen: Text anzeigen</string>
     <string name="menu_network">LAN / WLAN: Text anzeigen</string>
     <string name="menu_icon_text">Aus: nur Icon · Ein: Icon mit Beschriftung</string>
