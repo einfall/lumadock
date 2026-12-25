@@ -171,8 +171,8 @@ final class DesignStudio {
     }
 
     private void videos(LinearLayout content, boolean forSaver, String pool) {
-        String[] groups = forSaver ? new String[]{"all", "favorites", "A", "Z", "C"}
-                : new String[]{"all", "favorites", "A", "Z", "C", "youtube", "custom"};
+        String[] groups = forSaver ? new String[]{"all", "favorites", "A", "Z", "C", "M"}
+                : new String[]{"all", "favorites", "A", "Z", "C", "M", "youtube", "custom"};
         String[] names = Arrays.stream(groups).map(id -> LiveWallpaperSelection.name(a, id)).toArray(String[]::new);
         int selected = 0;
         for (int i = 0; i < groups.length; i++) if (groups[i].equals(pool)) selected = i;
@@ -221,6 +221,7 @@ final class DesignStudio {
             if (forSaver && !youtubeId.isEmpty()) continue;
             Entry entry = new Entry(item.url, item.title);
             entry.video = item.url;
+            entry.thumbnail = item.thumbnail;
             entry.origin = "A".equals(item.source) ? "Apple" : "youtube".equals(item.source) ? "YT"
                     : LiveWallpaperCatalog.sourceName(item.source);
             entry.selected = () -> forSaver ? "video".equals(SaverPrefs.mode(a))
@@ -259,7 +260,7 @@ final class DesignStudio {
             });
         }
     }
-    private static final class Entry{final String key,title;String font,sample,photo,video,origin;int gradient=-1;java.util.function.BooleanSupplier selected=()->false;Runnable use=()->{};Entry(String k,String t){key=k;title=t;}}
+    private static final class Entry{final String key,title;String font,sample,photo,video,origin,thumbnail;int gradient=-1;java.util.function.BooleanSupplier selected=()->false;Runnable use=()->{};Entry(String k,String t){key=k;title=t;}}
     private void gallery(LinearLayout parent,List<Entry> entries,int width,int height){int token=++galleryGeneration;TextView count=text("1 / "+entries.size(),10);count.setGravity(Gravity.END);parent.addView(count,new LinearLayout.LayoutParams(-1,dp(17)));RecyclerView rv=new RecyclerView(a);galleryView=rv;rv.setLayoutManager(new GridLayoutManager(a,3){@Override public boolean onRequestChildFocus(RecyclerView parent,RecyclerView.State state,View child,View focused){return true;}});rv.setClipToPadding(true);rv.setPadding(dp(3),dp(3),dp(3),dp(4));rv.setItemAnimator(null);Gallery mounted=new Gallery(entries,width,height,count,token);adapter=mounted;rv.setAdapter(mounted);rv.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{int pixels=Math.max(dp(20),(rv.getHeight()-rv.getPaddingTop()-rv.getPaddingBottom())/3-dp(4));if(mounted.cellHeight!=pixels){mounted.cellHeight=pixels;rv.post(()->{if(!closed&&rv.getAdapter()==mounted)mounted.notifyItemRangeChanged(0,mounted.getItemCount(),"size");});}});parent.addView(rv,new LinearLayout.LayoutParams(-1,0,1));}
     private final class Holder extends RecyclerView.ViewHolder{final LinearLayout box;final ImageView image;final TextView sample,label,mark,favorite,origin;final FavoriteOkKey ok;Entry entry;
         Holder(LinearLayout b,ImageView i,TextView s,TextView l,TextView m,TextView f,TextView o){super(b);box=b;image=i;sample=s;label=l;mark=m;favorite=f;origin=o;ok=new FavoriteOkKey(b,()->entry!=null&&entry.video!=null,()->toggleFavorite(entry),(v,key,event)->{if(entry!=null&&entry.video!=null&&key==KeyEvent.KEYCODE_MENU){if(event.getAction()==KeyEvent.ACTION_UP&&!event.isCanceled())toggleFavorite(entry);return true;}return false;});}}
@@ -275,6 +276,6 @@ final class DesignStudio {
         public void onBindViewHolder(Holder h,int pos,List<Object> payloads){if(payloads.isEmpty())onBindViewHolder(h,pos);else{if(h.box.getLayoutParams().height!=cellHeight){h.box.getLayoutParams().height=cellHeight;h.box.requestLayout();}marks(h,entries.get(pos));}}
     }
     private void snapRows(View item,int position){if(!(item.getParent() instanceof RecyclerView))return;RecyclerView rv=(RecyclerView)item.getParent();rv.post(()->{if(closed||!item.hasFocus()||!(rv.getLayoutManager() instanceof GridLayoutManager))return;rv.stopScroll();GridLayoutManager layout=(GridLayoutManager)rv.getLayoutManager();int first=Math.max(0,layout.findFirstVisibleItemPosition()/3),row=position/3;first=Math.min(first,row);first=Math.max(first,row-2);View start=layout.findViewByPosition(first*3);if(start==null||layout.getDecoratedTop(start)!=rv.getPaddingTop())layout.scrollToPositionWithOffset(first*3,0);});}
-    private void loadThumb(Holder holder,Entry e,int token){if(closed)return;worker.execute(()->{Bitmap b=null;try{if(e.photo!=null)b=SaverCatalog.thumb(a,e.photo);else if(!YouTubeVideo.id(e.video).isEmpty())b=YouTubeBrowser.fetchThumbnail(YouTubeVideo.id(e.video));else{MessageDigest md=MessageDigest.getInstance("SHA-256");StringBuilder name=new StringBuilder();for(byte n:md.digest(e.video.getBytes("UTF-8")))name.append(String.format(Locale.ROOT,"%02x",n));File file=new File(new File(a.getExternalFilesDir(null),"video-thumbs"),name+".jpg");if(file.isFile()&&file.length()<512*1024){BitmapFactory.Options o=new BitmapFactory.Options();o.inPreferredConfig=Bitmap.Config.RGB_565;b=BitmapFactory.decodeFile(file.getAbsolutePath(),o);}}}catch(Exception ignored){}Bitmap result=b;a.runOnUiThread(()->{if(closed){if(result!=null)result.recycle();return;}if(result!=null)thumbs.put(e.key,result);if(token==galleryGeneration&&e.key.equals(holder.box.getTag())){if(result!=null)holder.image.setImageBitmap(result);else{holder.sample.setVisibility(View.VISIBLE);holder.sample.setText("▶");holder.image.setContentDescription("Kein lokales Vorschaubild");}}});});}
+    private void loadThumb(Holder holder,Entry e,int token){if(closed)return;worker.execute(()->{Bitmap b=null;try{if(e.photo!=null)b=SaverCatalog.thumb(a,e.photo);else if(e.thumbnail!=null&&!e.thumbnail.isEmpty())b=LiveWallpaperThumbnail.load(a,e.thumbnail);else if(!YouTubeVideo.id(e.video).isEmpty())b=YouTubeBrowser.fetchThumbnail(YouTubeVideo.id(e.video));else{MessageDigest md=MessageDigest.getInstance("SHA-256");StringBuilder name=new StringBuilder();for(byte n:md.digest(e.video.getBytes("UTF-8")))name.append(String.format(Locale.ROOT,"%02x",n));File file=new File(new File(a.getExternalFilesDir(null),"video-thumbs"),name+".jpg");if(file.isFile()&&file.length()<512*1024){BitmapFactory.Options o=new BitmapFactory.Options();o.inPreferredConfig=Bitmap.Config.RGB_565;b=BitmapFactory.decodeFile(file.getAbsolutePath(),o);}}}catch(Exception ignored){}Bitmap result=b;a.runOnUiThread(()->{if(closed){if(result!=null)result.recycle();return;}if(result!=null)thumbs.put(e.key,result);if(token==galleryGeneration&&e.key.equals(holder.box.getTag())){if(result!=null)holder.image.setImageBitmap(result);else{holder.sample.setVisibility(View.VISIBLE);holder.sample.setText("▶");holder.image.setContentDescription("Vorschaubild nicht verfügbar");}}});});}
     private void requestPreview(){if(closed)return;if("Hintergrund".equals(current)&&!saver)heading.setText("Hintergrund");if(adapter!=null)adapter.notifyItemRangeChanged(0,adapter.getItemCount(),"selection");}
 }

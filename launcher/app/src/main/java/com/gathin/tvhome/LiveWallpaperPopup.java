@@ -11,7 +11,7 @@ import android.widget.*;
 import java.io.File;
 import java.util.*;
 
-/** Explicit selection only: browsing the manifest never streams a preview or a thumbnail. */
+/** Explicit selection only: catalog browsing never starts video playback. */
 final class LiveWallpaperPopup {
     private final Activity a;private final Runnable changed;private final SharedPreferences prefs,runtime;
     static void show(Activity a,Runnable changed){new LiveWallpaperPopup(a,changed).home();}
@@ -107,18 +107,18 @@ final class LiveWallpaperPopup {
     }
     private void presets(){List<LiveWallpaperCatalog.Item> all=LiveWallpaperCatalog.load(a);SettingsSheet p=new SettingsSheet(a,s(R.string.live_presets));
         p.row("star",s(R.string.live_favorites),s(R.string.live_browse_keys),()->browse("favorites"));
-        for(String group:new String[]{"all","A","Z","C"}){List<LiveWallpaperCatalog.Item> list=LiveWallpaperSelection.pool(a,group);p.row("photo",LiveWallpaperSelection.name(a,group)+" ("+list.size()+")",null,()->browse(group));}
+        for(String group:new String[]{"all","A","Z","C","M"}){List<LiveWallpaperCatalog.Item> list=LiveWallpaperSelection.pool(a,group);p.row("photo",LiveWallpaperSelection.name(a,group)+" ("+list.size()+")",null,()->browse(group));}
         p.row("tune",s(R.string.live_search),s(R.string.live_search_hint),()->search(all));p.info(s(R.string.live_network_hint));p.info(s(R.string.live_catalog_hint)+"\n"+LiveWallpaperCatalog.file(a).getAbsolutePath());p.show();
     }
     private void browse(String group){if(!"favorites".equals(group))prefs.edit().putString(LiveWallpaperSelection.CATEGORY,group).apply();LiveWallpaperBrowser.show(a,LiveWallpaperSelection.name(a,group),LiveWallpaperSelection.pool(a,group),"favorites".equals(group),changed);}
     private void rotation(){SettingsSheet p=new SettingsSheet(a,s(R.string.live_random));appendRotation(p);p.show();}
     private void appendRotation(SettingsSheet p){
-        p.group(s(R.string.live_random));String[] sources={"favorites","category","all","A","Z","C"};p.options("photo",s(R.string.live_random_source),java.util.Arrays.stream(sources).map(id->LiveWallpaperSelection.name(a,id)).toArray(String[]::new),i->sources[i].equals(prefs.getString(LiveWallpaperSelection.POOL,"category")),i->prefs.edit().putString(LiveWallpaperSelection.POOL,sources[i]).apply());
+        p.group(s(R.string.live_random));String[] sources={"favorites","category","all","A","Z","C","M"};p.options("photo",s(R.string.live_random_source),java.util.Arrays.stream(sources).map(id->LiveWallpaperSelection.name(a,id)).toArray(String[]::new),i->sources[i].equals(prefs.getString(LiveWallpaperSelection.POOL,"category")),i->prefs.edit().putString(LiveWallpaperSelection.POOL,sources[i]).apply());
         String[] triggers={"off","interval","home","tv"};p.options("timer",s(R.string.live_random_mode),java.util.Arrays.stream(triggers).map(this::modeName).toArray(String[]::new),i->i==0?LiveWallpaperSelection.triggers(a).isEmpty():LiveWallpaperSelection.triggers(a).contains(triggers[i]),i->{boolean on=i==0||!LiveWallpaperSelection.triggers(a).contains(triggers[i]);LiveWallpaperSelection.trigger(a,triggers[i],on);},true);
         p.add(new GridSlider(a,s(R.string.live_random_minutes),1,240,LiveRotationPolicy.minutes(prefs.getInt(LiveWallpaperSelection.MINUTES,15)),n->prefs.edit().putInt(LiveWallpaperSelection.MINUTES,n).apply()));p.row("move",s(R.string.live_random_now),null,()->{if(LiveWallpaperSelection.random(a))changed.run();else Toast.makeText(a,R.string.live_random_empty,Toast.LENGTH_LONG).show();});p.info(s(R.string.live_random_multiple_hint));
     }
     private String modeName(String id){switch(LiveRotationPolicy.mode(id)){case "interval":return s(R.string.live_random_interval);case "home":return s(R.string.live_random_home);case "tv":return s(R.string.live_random_tv);default:return s(R.string.menu_off);}}
-    private void rotationSource(){SettingsSheet p=new SettingsSheet(a,s(R.string.live_random_source));for(String group:new String[]{"favorites","category","all","A","Z","C"}){p.choice("photo",LiveWallpaperSelection.name(a,group),null,()->group.equals(prefs.getString(LiveWallpaperSelection.POOL,"category")),()->prefs.edit().putString(LiveWallpaperSelection.POOL,group).apply());}p.show();}
+    private void rotationSource(){SettingsSheet p=new SettingsSheet(a,s(R.string.live_random_source));for(String group:new String[]{"favorites","category","all","A","Z","C","M"}){p.choice("photo",LiveWallpaperSelection.name(a,group),null,()->group.equals(prefs.getString(LiveWallpaperSelection.POOL,"category")),()->prefs.edit().putString(LiveWallpaperSelection.POOL,group).apply());}p.show();}
     private String modeSummary(){Set<String> selected=LiveWallpaperSelection.triggers(a);List<String> names=new ArrayList<>();for(String id:LiveRotationPolicy.TRIGGERS)if(selected.contains(id))names.add(modeName(id));return names.isEmpty()?s(R.string.menu_off):android.text.TextUtils.join(" · ",names);}
     private void rotationMode(){
         SettingsSheet p=new SettingsSheet(a,s(R.string.live_random_mode));

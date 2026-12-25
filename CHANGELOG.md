@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.4 — 2026-12-25
+
+- Add a MotionBGs Christmas collection with 70 silent HD live backgrounds, including Christmas in Night City. Show remote poster previews, shared favorites, and a selectable source for automatic background changes and the video screensaver.
+- Merge the linked collection into existing installations without overwriting the editable live_wallpaper.json. Keep source attribution and load media directly from MotionBGs rather than bundling it in the APK.
+- Bound gallery poster downloads and image decoding, reuse a small disk cache, and leave the existing background selection and rotation rules intact.
+- Passed 551 unit tests and Android lint with zero errors. Installed on a Philips Android TV and verified the collection and image previews on the device.
+
 ## 1.3.3 — 2026-12-22
 
 - Add an optional minimal header with a compact clock and weather pill, a separate short-date toggle, and small round action icons at the top of Home.

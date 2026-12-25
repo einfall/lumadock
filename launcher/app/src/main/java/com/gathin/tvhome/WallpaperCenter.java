@@ -38,7 +38,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** Local gallery overview. Browsing never starts a video or downloads a thumbnail. */
+/** Gallery overview with local thumbnails and bounded catalog posters. Browsing never starts a video. */
 final class WallpaperCenter {
     private static final int PREVIEW_LIMIT = 8;
     private final Activity activity;
@@ -133,7 +133,7 @@ final class WallpaperCenter {
         for (LiveWallpaperCatalog.Item item : LiveWallpaperSelection.pool(activity, pool)) {
             String origin = "A".equals(item.source) ? "Apple" : "youtube".equals(item.source) ? "YouTube"
                     : LiveWallpaperCatalog.sourceName(item.source);
-            entries.add(new Entry("live", item.url, item.title, origin, -1));
+            entries.add(new Entry("live", item.url, item.title, origin, -1, item.thumbnail));
         }
         return entries;
     }
@@ -303,7 +303,8 @@ final class WallpaperCenter {
                 Bitmap result = null;
                 try {
                     if (!Thread.currentThread().isInterrupted()) result = "photo".equals(entry.kind)
-                            ? photoThumbnail(entry.id) : cachedVideoThumbnail(entry.id);
+                            ? photoThumbnail(entry.id) : !entry.thumbnail.isEmpty()
+                            ? LiveWallpaperThumbnail.load(activity, entry.thumbnail) : cachedVideoThumbnail(entry.id);
                 } catch (IOException | RuntimeException | OutOfMemoryError ignored) { /* A missing preview never blocks browsing. */ }
                 Bitmap bitmap = result;
                 main.post(() -> {
@@ -490,10 +491,14 @@ final class WallpaperCenter {
     }
 
     private static final class Entry {
-        final String kind, id, title, source;
+        final String kind, id, title, source, thumbnail;
         final int gradient;
         Entry(String kind, String id, String title, String source, int gradient) {
+            this(kind, id, title, source, gradient, "");
+        }
+        Entry(String kind, String id, String title, String source, int gradient, String thumbnail) {
             this.kind = kind; this.id = id; this.title = title; this.source = source; this.gradient = gradient;
+            this.thumbnail = thumbnail;
         }
     }
 

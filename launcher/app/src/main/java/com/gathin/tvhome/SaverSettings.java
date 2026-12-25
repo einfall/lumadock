@@ -44,7 +44,7 @@ final class SaverSettings {
         android.content.SharedPreferences.OnSharedPreferenceChangeListener update=(sp,key)->p.refreshChoices();prefs.registerOnSharedPreferenceChangeListener(update);p.dialog.setOnDismissListener(d->{prefs.unregisterOnSharedPreferenceChangeListener(update);preview.close();});p.info(s(R.string.saver_gallery_hint));p.show();
     }
     private void videoGroups(){SettingsSheet p=new SettingsSheet(a,s(R.string.saver_choose_video));
-        for(String group:new String[]{"favorites","all","A","Z","C"}){List<LiveWallpaperCatalog.Item> list=LiveWallpaperSelection.pool(a,group);
+        for(String group:new String[]{"favorites","all","A","Z","C","M"}){List<LiveWallpaperCatalog.Item> list=LiveWallpaperSelection.pool(a,group);
             p.row("video",LiveWallpaperSelection.name(a,group)+" ("+list.size()+")",null,()->SaverVideos.show(a,LiveWallpaperSelection.name(a,group),list));}p.info(s(R.string.saver_video_hint));p.show();}
     private void credits(){SettingsSheet p=new SettingsSheet(a,s(R.string.saver_credits));p.info(s(R.string.saver_aura_credit));p.row("photo",s(R.string.saver_aura_sources),null,this::auraCredits);
         for(SaverCatalog.Photo photo:photos)p.row("photo",photo.title,photo.author+" · "+photo.license,()->{SettingsSheet detail=new SettingsSheet(a,photo.title);detail.info(photo.caption());detail.row("photo",s(R.string.saver_original_source),photo.source,()->web(photo.source));detail.row("photo",s(R.string.saver_license),photo.licenseUrl,()->web(photo.licenseUrl));detail.show();});p.show();}

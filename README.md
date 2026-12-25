@@ -57,6 +57,8 @@ Unter **Dock & Layout** siehst du die Änderungen direkt in einer Vorschau deine
 
 Die **Hintergrund-Galerie** zeigt Bilder, Verläufe, Live-Hintergründe und Favoriten in Vorschauzeilen mit Anzahl, Herkunft und aktiver Auswahl. **OK** übernimmt den Hintergrund und lässt die Galerie offen; **langes OK** fügt einen Live-Hintergrund zu den Favoriten hinzu oder entfernt ihn. Über **Alle anzeigen** erreichst du jede Sammlung vollständig. Wechsel und Bildschirmschoner haben eigene Einstiege.
 
+Unter **Live-Hintergründe → MotionBGs · Weihnachten** stehen 70 stumme HD-Motive der beiden verlinkten Weihnachtsseiten bereit, einschließlich **Christmas in Night City**. Sie lassen sich fest auswählen, favorisieren und unter **Wechsel → Live-Quellen** mit anderen Zufallsquellen kombinieren. Kleine Bildvorschauen werden beim Öffnen geladen und begrenzt zwischengespeichert; das gewählte Video läuft als native Schleife. Bilder und Videos kommen direkt von [MotionBGs](https://motionbgs.com/tag:christmas/) und sind nicht in der APK enthalten. Die zusätzliche Sammlung erscheint auch bei einem vorhandenen eigenen `live_wallpaper.json`; dessen Inhalt bleibt erhalten. Medien können vom Anbieter geändert oder entfernt werden.
+
 Unter **Dock & Layout → Material → Weihnachtsmodus** lässt sich die Schneekante mit dem Winterdorf oberhalb des Docks einschalten. Das Profil speichert die Auswahl.
 
 ## Download

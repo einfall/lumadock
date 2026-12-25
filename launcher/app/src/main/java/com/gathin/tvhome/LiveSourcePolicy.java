@@ -7,7 +7,7 @@ import java.util.Set;
 
 /** Explicit empty pauses rotation. Legacy category and YouTube choices retain their meaning. */
 final class LiveSourcePolicy {
-    static final String[] IDS = {"all", "A", "Z", "C", "favorites", "youtube"};
+    static final String[] IDS = {"all", "A", "Z", "C", "M", "favorites", "youtube"};
 
     static Set<String> normalize(Collection<String> saved) {
         Set<String> result = new LinkedHashSet<>();

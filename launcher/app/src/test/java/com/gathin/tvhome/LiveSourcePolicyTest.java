@@ -8,6 +8,16 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class LiveSourcePolicyTest {
+    @Test public void motionBgsWorksAloneAndAlongsideExistingSources(){
+        Set<String> sources=LiveSourcePolicy.toggle(set("all"),"M",true);
+        assertEquals(set("M"),sources);
+        assertTrue(LiveSourcePolicy.includes(sources,"M",false));
+        assertFalse(LiveSourcePolicy.includes(sources,"A",false));
+        sources=LiveSourcePolicy.toggle(sources,"A",true);
+        assertEquals(set("A","M"),sources);
+        assertTrue(LiveSourcePolicy.includes(sources,"A",false));
+        assertEquals(set("M"),LiveSourcePolicy.legacy("category","M",false));
+    }
     @Test public void keepsLegacyCategoryAndIncludedYoutube() {
         assertEquals(set("A", "youtube"), LiveSourcePolicy.legacy("category", "A", true));
         assertEquals(set("youtube"), LiveSourcePolicy.legacy("youtube", "all", false));
